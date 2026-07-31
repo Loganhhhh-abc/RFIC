@@ -1,0 +1,1247 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="并联 RLC 欠阻尼、临界阻尼和过阻尼的交互式时域波形对比">
+  <title>并联 RLC 三种阻尼时域波形</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07111f;
+      --panel: rgba(13, 27, 47, 0.82);
+      --panel-strong: #101f35;
+      --line: rgba(148, 180, 220, 0.17);
+      --text: #f3f7ff;
+      --muted: #9dafc7;
+      --cyan: #55e4ff;
+      --amber: #ffbd66;
+      --coral: #ff7f8b;
+      --green: #73f4ae;
+      --shadow: 0 24px 80px rgba(0, 0, 0, 0.38);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 16% 8%, rgba(31, 143, 207, 0.18), transparent 31rem),
+        radial-gradient(circle at 86% 12%, rgba(255, 127, 139, 0.10), transparent 28rem),
+        linear-gradient(145deg, #050b14 0%, var(--bg) 48%, #071526 100%);
+    }
+
+    body::before {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      content: "";
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+      background-size: 28px 28px;
+      mask-image: linear-gradient(to bottom, black, transparent 82%);
+    }
+
+    main {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 34px 0 44px;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    .topbar {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 34px;
+    }
+
+    .back-link {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      padding: 9px 13px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      background: rgba(13, 27, 47, 0.55);
+      font-size: 0.78rem;
+      text-decoration: none;
+      transition: color 160ms ease, border-color 160ms ease;
+    }
+
+    .back-link:hover {
+      color: var(--text);
+      border-color: rgba(85, 228, 255, 0.42);
+    }
+
+    .top-note {
+      color: #7488a3;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.7rem;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(310px, 0.75fr);
+      gap: 28px;
+      align-items: end;
+      margin-bottom: 24px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 14px;
+      color: var(--cyan);
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      width: 28px;
+      height: 1px;
+      content: "";
+      background: var(--cyan);
+      box-shadow: 0 0 12px var(--cyan);
+    }
+
+    h1 {
+      max-width: 780px;
+      margin: 0;
+      font-size: clamp(2.3rem, 6vw, 4.8rem);
+      font-weight: 760;
+      letter-spacing: -0.055em;
+      line-height: 0.98;
+    }
+
+    .lead {
+      max-width: 760px;
+      margin: 20px 0 0;
+      color: var(--muted);
+      font-size: clamp(0.98rem, 2vw, 1.12rem);
+      line-height: 1.75;
+    }
+
+    .key-rule {
+      padding: 20px 21px;
+      border: 1px solid rgba(255, 189, 102, 0.24);
+      border-radius: 19px;
+      background: linear-gradient(145deg, rgba(255, 189, 102, 0.09), rgba(13, 27, 47, 0.62));
+    }
+
+    .key-rule span {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--amber);
+      font-size: 0.69rem;
+      font-weight: 750;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .key-rule strong {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 1.08rem;
+      font-weight: 650;
+      line-height: 1.5;
+    }
+
+    .key-rule p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.65;
+    }
+
+    .card {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+    }
+
+    .setup {
+      display: grid;
+      grid-template-columns: minmax(300px, 0.82fr) minmax(0, 1.18fr);
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .circuit-card {
+      display: grid;
+      grid-template-columns: minmax(190px, 0.78fr) minmax(170px, 1fr);
+      gap: 18px;
+      align-items: center;
+      padding: 22px;
+    }
+
+    .circuit-card svg {
+      width: 100%;
+      height: auto;
+      min-height: 190px;
+    }
+
+    .setup-copy h2,
+    .controls h2,
+    .section-heading h2 {
+      margin: 0;
+      font-size: 1rem;
+      letter-spacing: -0.02em;
+    }
+
+    .setup-copy p {
+      margin: 9px 0 0;
+      color: var(--muted);
+      font-size: 0.79rem;
+      line-height: 1.7;
+    }
+
+    .equation {
+      display: block;
+      margin-top: 13px;
+      padding: 10px 11px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      color: #d9f9ff;
+      background: rgba(5, 15, 27, 0.52);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.76rem;
+      line-height: 1.65;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      align-items: end;
+      padding: 22px;
+    }
+
+    .controls-intro {
+      grid-column: 1 / -1;
+      display: flex;
+      gap: 16px;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+
+    .controls-intro p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+
+    .control label {
+      display: flex;
+      gap: 10px;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      color: #dfe8f7;
+      font-size: 0.78rem;
+      font-weight: 650;
+    }
+
+    .control output {
+      color: var(--cyan);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.74rem;
+      font-weight: 500;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 4px;
+      margin: 0;
+      appearance: none;
+      border-radius: 999px;
+      outline: none;
+      background: linear-gradient(90deg, #24cbe9 var(--fill, 50%), #263b56 var(--fill, 50%));
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      width: 17px;
+      height: 17px;
+      appearance: none;
+      border: 3px solid #dff9ff;
+      border-radius: 50%;
+      background: #24cbe9;
+      box-shadow: 0 0 0 5px rgba(85, 228, 255, 0.08);
+      cursor: grab;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border: 3px solid #dff9ff;
+      border-radius: 50%;
+      background: #24cbe9;
+      cursor: grab;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .summary-item {
+      min-width: 0;
+      padding: 15px 17px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(11, 24, 41, 0.72);
+    }
+
+    .summary-item span {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--muted);
+      font-size: 0.67rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .summary-item strong {
+      display: block;
+      overflow: hidden;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: clamp(0.86rem, 2vw, 1.02rem);
+      font-weight: 570;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .section-heading {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 19px 22px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .section-heading p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.74rem;
+    }
+
+    .comparison-card {
+      margin-bottom: 18px;
+    }
+
+    .plot-wrap {
+      position: relative;
+      padding: 10px 12px 5px;
+    }
+
+    canvas {
+      width: 100%;
+      display: block;
+    }
+
+    #comparisonPlot {
+      height: 560px;
+      cursor: crosshair;
+    }
+
+    .hover-readout {
+      position: absolute;
+      top: 20px;
+      right: 24px;
+      min-width: 154px;
+      padding: 9px 11px;
+      border: 1px solid rgba(148, 180, 220, 0.18);
+      border-radius: 11px;
+      color: var(--muted);
+      background: rgba(5, 15, 27, 0.78);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.69rem;
+      line-height: 1.55;
+      pointer-events: none;
+    }
+
+    .hover-readout strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .legend {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 11px 22px 17px;
+      color: var(--muted);
+      font-size: 0.72rem;
+    }
+
+    .legend span {
+      display: inline-flex;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .legend i {
+      width: 18px;
+      height: 2px;
+      display: inline-block;
+      background: var(--cyan);
+    }
+
+    .legend .envelope {
+      height: 0;
+      border-top: 1px dashed rgba(85, 228, 255, 0.7);
+      background: transparent;
+    }
+
+    .insight-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+      gap: 18px;
+    }
+
+    .pole-card,
+    .energy-card {
+      min-width: 0;
+    }
+
+    #polePlot,
+    #energyPlot {
+      height: 350px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: rgba(5, 15, 27, 0.52);
+    }
+
+    .segmented button {
+      min-height: 30px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 8px;
+      color: var(--muted);
+      background: transparent;
+      font: inherit;
+      font-size: 0.7rem;
+      cursor: pointer;
+    }
+
+    .segmented button[aria-pressed="true"] {
+      color: #05131d;
+      background: var(--cyan);
+      font-weight: 750;
+    }
+
+    .takeaways {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .takeaway {
+      padding: 18px 19px;
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      background: rgba(9, 20, 35, 0.72);
+    }
+
+    .takeaway span {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 0.72rem;
+      font-weight: 750;
+    }
+
+    .takeaway:nth-child(1) span {
+      color: var(--cyan);
+    }
+
+    .takeaway:nth-child(2) span {
+      color: var(--amber);
+    }
+
+    .takeaway:nth-child(3) span {
+      color: var(--coral);
+    }
+
+    .takeaway p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.77rem;
+      line-height: 1.65;
+    }
+
+    footer {
+      padding-top: 25px;
+      color: #6f839d;
+      font-size: 0.7rem;
+      text-align: center;
+    }
+
+    @media (max-width: 900px) {
+      main {
+        width: min(100% - 22px, 760px);
+      }
+
+      .hero,
+      .setup,
+      .insight-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .circuit-card {
+        grid-template-columns: minmax(180px, 0.55fr) 1fr;
+      }
+    }
+
+    @media (max-width: 650px) {
+      .top-note {
+        display: none;
+      }
+
+      .hero {
+        gap: 20px;
+      }
+
+      .circuit-card {
+        grid-template-columns: 1fr;
+      }
+
+      .circuit-card svg {
+        max-height: 230px;
+      }
+
+      .controls {
+        grid-template-columns: 1fr;
+      }
+
+      .controls-intro {
+        display: block;
+      }
+
+      .controls-intro p {
+        margin-top: 7px;
+      }
+
+      .summary {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .section-heading {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .section-heading p {
+        line-height: 1.5;
+      }
+
+      #comparisonPlot {
+        height: 520px;
+      }
+
+      .hover-readout {
+        top: 16px;
+        right: 18px;
+      }
+
+      .takeaways {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <div class="topbar">
+      <a class="back-link" href="./index.html">← 返回串联 RLC</a>
+      <span class="top-note">parallel RLC · zero-input natural response</span>
+    </div>
+
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Damping comparison lab</div>
+        <h1>并联 RLC<br>三种阻尼波形</h1>
+        <p class="lead">
+          用相同的初始电感电流与相同的 L、C，把欠阻尼、临界阻尼、过阻尼放在同一时间轴。
+          先看波形，再看极点位置和能量去向。
+        </p>
+      </div>
+
+      <aside class="key-rule">
+        <span>最容易记反的结论</span>
+        <strong>并联 RLC 中，R 越大，阻尼反而越小。</strong>
+        <p>因为电阻越大，泄放电流越小，LC 储能来回交换得越久。临界值 R<sub>crit</sub> = ½√(L/C)。</p>
+      </aside>
+    </section>
+
+    <section class="setup">
+      <article class="card circuit-card" aria-label="并联 RLC 电路与初始条件">
+        <svg viewBox="0 0 250 220" role="img" aria-label="电阻、电感、电容三支路并联电路">
+          <defs>
+            <marker id="arrow" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto" markerUnits="strokeWidth">
+              <path d="M0,0 L0,6 L6,3 z" fill="#55e4ff"></path>
+            </marker>
+          </defs>
+          <g fill="none" stroke="#9dafc7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+            <path d="M32 35 H218 M32 185 H218"></path>
+            <circle cx="32" cy="35" r="3" fill="#55e4ff" stroke="none"></circle>
+            <circle cx="32" cy="185" r="3" fill="#55e4ff" stroke="none"></circle>
+            <path d="M65 35 V59 L55 67 L75 79 L55 91 L75 103 L55 115 L75 127 L65 135 V185"></path>
+            <path d="M125 35 V69 C108 69 108 87 125 87 C142 87 142 105 125 105 C108 105 108 123 125 123 C142 123 142 141 125 141 V185"></path>
+            <path d="M185 35 V96 M166 96 H204 M166 112 H204 M185 112 V185"></path>
+          </g>
+          <g fill="#dfe8f7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15">
+            <text x="58" y="159">R</text>
+            <text x="119" y="163">L</text>
+            <text x="180" y="159">C</text>
+          </g>
+          <g fill="none" stroke="#55e4ff" stroke-width="2">
+            <path d="M145 49 V82" marker-end="url(#arrow)"></path>
+            <path d="M19 70 V145" marker-end="url(#arrow)"></path>
+          </g>
+          <g fill="#55e4ff" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">
+            <text x="149" y="59">i<tspan baseline-shift="sub" font-size="9">L</tspan></text>
+            <text x="6" y="62">v(t)</text>
+          </g>
+          <g fill="#9dafc7" font-family="ui-sans-serif, system-ui" font-size="11">
+            <text x="42" y="18">同一对节点 → 三支路电压相同</text>
+          </g>
+        </svg>
+
+        <div class="setup-copy">
+          <h2>统一初始条件</h2>
+          <p>令 i<sub>L</sub>(0) = I₀、v(0) = 0，因此 di<sub>L</sub>/dt(0) = 0。三条曲线从同一点、同一斜率出发，形状差异只来自阻尼。</p>
+          <span class="equation">
+            i″ + [1/(RC)]i′ + [1/(LC)]i = 0<br>
+            ζ = R<sub>crit</sub>/R
+          </span>
+        </div>
+      </article>
+
+      <aside class="card controls">
+        <div class="controls-intro">
+          <h2>改变物理参数</h2>
+          <p>波形类别固定为 ζ = 0.25 / 1 / 2，滑杆改变真实时间和电阻值。</p>
+        </div>
+
+        <div class="control">
+          <label for="inductance">电感 L <output id="lOut">10 mH</output></label>
+          <input id="inductance" type="range" min="1" max="100" step="1" value="10">
+        </div>
+
+        <div class="control">
+          <label for="capacitance">电容 C <output id="cOut">10 μF</output></label>
+          <input id="capacitance" type="range" min="1" max="100" step="1" value="10">
+        </div>
+
+        <div class="control">
+          <label for="initialCurrent">初始电流 I₀ <output id="iOut">1.0 mA</output></label>
+          <input id="initialCurrent" type="range" min="0.2" max="5" step="0.1" value="1">
+        </div>
+      </aside>
+    </section>
+
+    <section class="summary" aria-label="并联 RLC 关键参数">
+      <div class="summary-item">
+        <span>固有频率 f₀</span>
+        <strong id="f0Stat">503.3 Hz</strong>
+      </div>
+      <div class="summary-item">
+        <span>临界电阻 Rcrit</span>
+        <strong id="rCritStat">15.81 Ω</strong>
+      </div>
+      <div class="summary-item">
+        <span>统一初始电流 I₀</span>
+        <strong id="i0Stat">1.00 mA</strong>
+      </div>
+      <div class="summary-item">
+        <span>显示时间</span>
+        <strong id="timeStat">5.06 ms</strong>
+      </div>
+    </section>
+
+    <section class="card comparison-card">
+      <header class="section-heading">
+        <h2>① 同轴对比：三种 i<sub>L</sub>(t) 自然响应</h2>
+        <p>纵轴统一为 i<sub>L</sub>/I₀；横轴统一为真实时间。移动鼠标读取同一时刻。</p>
+      </header>
+      <div class="plot-wrap">
+        <canvas id="comparisonPlot" aria-label="并联 RLC 欠阻尼、临界阻尼、过阻尼的电感电流时域波形对比"></canvas>
+        <div class="hover-readout" id="hoverReadout" aria-hidden="true"></div>
+      </div>
+      <div class="legend" aria-hidden="true">
+        <span><i></i>归一化电感电流 i<sub>L</sub>/I₀</span>
+        <span><i class="envelope"></i>欠阻尼指数包络</span>
+        <span>三图严格共用横轴、纵轴</span>
+      </div>
+    </section>
+
+    <section class="insight-grid">
+      <article class="card pole-card">
+        <header class="section-heading">
+          <h2>② 极点位置：波形为什么不同</h2>
+          <p>s / ω₀ 归一化</p>
+        </header>
+        <div class="plot-wrap">
+          <canvas id="polePlot" aria-label="三种阻尼对应的归一化复平面极点位置"></canvas>
+        </div>
+        <div class="legend" aria-hidden="true">
+          <span><i style="background:#55e4ff"></i>欠阻尼：共轭复极点</span>
+          <span><i style="background:#ffbd66"></i>临界：重合实极点</span>
+          <span><i style="background:#ff7f8b"></i>过阻尼：两个实极点</span>
+        </div>
+      </article>
+
+      <article class="card energy-card">
+        <header class="section-heading">
+          <h2>③ 能量去向：振荡究竟是什么</h2>
+          <div class="segmented" role="group" aria-label="选择能量曲线对应的阻尼状态">
+            <button type="button" data-regime="under" aria-pressed="true">欠阻尼</button>
+            <button type="button" data-regime="critical" aria-pressed="false">临界</button>
+            <button type="button" data-regime="over" aria-pressed="false">过阻尼</button>
+          </div>
+        </header>
+        <div class="plot-wrap">
+          <canvas id="energyPlot" aria-label="并联 RLC 中电感、电容和总储能随时间变化"></canvas>
+        </div>
+        <div class="legend" aria-hidden="true">
+          <span><i style="background:#55e4ff"></i>电感能量 W<sub>L</sub></span>
+          <span><i style="background:#ffbd66"></i>电容能量 W<sub>C</sub></span>
+          <span><i style="background:#73f4ae"></i>总储能 W<sub>L</sub> + W<sub>C</sub></span>
+        </div>
+      </article>
+    </section>
+
+    <section class="takeaways" aria-label="三种阻尼的直观结论">
+      <article class="takeaway">
+        <span>欠阻尼 · ζ &lt; 1 · R &gt; Rcrit</span>
+        <p>复极点带来正弦项，L 与 C 反复交换能量，所以电流会多次过零；包络按指数衰减。</p>
+      </article>
+      <article class="takeaway">
+        <span>临界阻尼 · ζ = 1 · R = Rcrit</span>
+        <p>两个实极点刚好重合。没有振荡，并且在“不发生来回过零”的前提下回到稳态最快。</p>
+      </article>
+      <article class="takeaway">
+        <span>过阻尼 · ζ &gt; 1 · R &lt; Rcrit</span>
+        <p>两个不同实极点形成快、慢两种指数衰减；慢极点拖出长尾，因此最终反而比临界阻尼慢。</p>
+      </article>
+    </section>
+
+    <footer>纯前端计算 · 无外部依赖 · 可直接部署到 GitHub Pages</footer>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const colors = {
+        under: "#55e4ff",
+        critical: "#ffbd66",
+        over: "#ff7f8b",
+        green: "#73f4ae",
+        grid: "rgba(157, 175, 199, 0.14)",
+        gridStrong: "rgba(205, 224, 247, 0.30)",
+        text: "#9dafc7",
+        textStrong: "#f3f7ff",
+        panel: "#07111f"
+      };
+
+      const regimes = [
+        { key: "under", label: "欠阻尼", zeta: 0.25, relation: "R = 4 Rcrit" },
+        { key: "critical", label: "临界阻尼", zeta: 1, relation: "R = Rcrit" },
+        { key: "over", label: "过阻尼", zeta: 2, relation: "R = 0.5 Rcrit" }
+      ];
+
+      const tauMax = 16;
+      const sampleCount = 1000;
+      let selectedEnergy = "under";
+      let hoverRatio = 0;
+      let model = null;
+
+      const controls = {
+        l: document.getElementById("inductance"),
+        c: document.getElementById("capacitance"),
+        i0: document.getElementById("initialCurrent")
+      };
+
+      const outputs = {
+        l: document.getElementById("lOut"),
+        c: document.getElementById("cOut"),
+        i0: document.getElementById("iOut"),
+        f0: document.getElementById("f0Stat"),
+        rCrit: document.getElementById("rCritStat"),
+        i0Stat: document.getElementById("i0Stat"),
+        time: document.getElementById("timeStat")
+      };
+
+      const comparisonCanvas = document.getElementById("comparisonPlot");
+      const poleCanvas = document.getElementById("polePlot");
+      const energyCanvas = document.getElementById("energyPlot");
+      const hoverReadout = document.getElementById("hoverReadout");
+
+      function response(zeta, tau) {
+        if (zeta < 1 - 1e-9) {
+          const beta = Math.sqrt(1 - zeta * zeta);
+          const decay = Math.exp(-zeta * tau);
+          return {
+            y: decay * (Math.cos(beta * tau) + (zeta / beta) * Math.sin(beta * tau)),
+            dy: -decay * Math.sin(beta * tau) / beta
+          };
+        }
+
+        if (Math.abs(zeta - 1) <= 1e-9) {
+          const decay = Math.exp(-tau);
+          return {
+            y: (1 + tau) * decay,
+            dy: -tau * decay
+          };
+        }
+
+        const delta = Math.sqrt(zeta * zeta - 1);
+        const rootSlow = -zeta + delta;
+        const rootFast = -zeta - delta;
+        const a = -rootFast / (rootSlow - rootFast);
+        const b = rootSlow / (rootSlow - rootFast);
+        return {
+          y: a * Math.exp(rootSlow * tau) + b * Math.exp(rootFast * tau),
+          dy: a * rootSlow * Math.exp(rootSlow * tau) + b * rootFast * Math.exp(rootFast * tau)
+        };
+      }
+
+      function formatTime(seconds) {
+        if (seconds >= 1) return `${seconds.toFixed(2)} s`;
+        if (seconds >= 1e-3) return `${(seconds * 1e3).toFixed(2)} ms`;
+        return `${(seconds * 1e6).toFixed(1)} μs`;
+      }
+
+      function formatResistance(value) {
+        if (value >= 1000) return `${(value / 1000).toFixed(2)} kΩ`;
+        return `${value.toFixed(value >= 100 ? 1 : 2)} Ω`;
+      }
+
+      function prepareCanvas(canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        const width = Math.max(1, Math.round(rect.width * ratio));
+        const height = Math.max(1, Math.round(rect.height * ratio));
+
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+        }
+
+        const context = canvas.getContext("2d");
+        context.setTransform(ratio, 0, 0, ratio, 0, 0);
+        return { context, width: rect.width, height: rect.height };
+      }
+
+      function drawLine(context, points, xFor, yFor, stroke, width = 2, dash = []) {
+        context.save();
+        context.beginPath();
+        points.forEach((point, index) => {
+          const x = xFor(point.x);
+          const y = yFor(point.y);
+          if (index === 0) context.moveTo(x, y);
+          else context.lineTo(x, y);
+        });
+        context.strokeStyle = stroke;
+        context.lineWidth = width;
+        context.setLineDash(dash);
+        context.lineJoin = "round";
+        context.lineCap = "round";
+        context.stroke();
+        context.restore();
+      }
+
+      function updateModel() {
+        const inductance = Number(controls.l.value) * 1e-3;
+        const capacitance = Number(controls.c.value) * 1e-6;
+        const initialCurrent = Number(controls.i0.value) * 1e-3;
+        const omega0 = 1 / Math.sqrt(inductance * capacitance);
+        const f0 = omega0 / (2 * Math.PI);
+        const rCrit = 0.5 * Math.sqrt(inductance / capacitance);
+        const totalTime = tauMax / omega0;
+
+        model = {
+          inductance,
+          capacitance,
+          initialCurrent,
+          omega0,
+          f0,
+          rCrit,
+          totalTime,
+          samples: regimes.map(regime => ({
+            ...regime,
+            resistance: rCrit / regime.zeta,
+            points: Array.from({ length: sampleCount + 1 }, (_, index) => {
+              const tau = tauMax * index / sampleCount;
+              const value = response(regime.zeta, tau);
+              return { tau, t: tau / omega0, ...value };
+            })
+          }))
+        };
+
+        outputs.l.textContent = `${controls.l.value} mH`;
+        outputs.c.textContent = `${controls.c.value} μF`;
+        outputs.i0.textContent = `${Number(controls.i0.value).toFixed(1)} mA`;
+        outputs.f0.textContent = `${f0.toFixed(1)} Hz`;
+        outputs.rCrit.textContent = formatResistance(rCrit);
+        outputs.i0Stat.textContent = `${(initialCurrent * 1e3).toFixed(2)} mA`;
+        outputs.time.textContent = formatTime(totalTime);
+
+        Object.values(controls).forEach(input => {
+          const min = Number(input.min);
+          const max = Number(input.max);
+          const fill = ((Number(input.value) - min) / (max - min)) * 100;
+          input.style.setProperty("--fill", `${fill}%`);
+        });
+
+        drawAll();
+      }
+
+      function drawComparison() {
+        const { context: ctx, width, height } = prepareCanvas(comparisonCanvas);
+        ctx.clearRect(0, 0, width, height);
+
+        const pad = {
+          left: width < 560 ? 54 : 76,
+          right: width < 560 ? 16 : 26,
+          top: 22,
+          bottom: 42
+        };
+        const gap = 18;
+        const laneHeight = (height - pad.top - pad.bottom - gap * 2) / 3;
+        const plotWidth = width - pad.left - pad.right;
+        const yMin = -1.12;
+        const yMax = 1.12;
+        const xFor = tau => pad.left + (tau / tauMax) * plotWidth;
+        const selectedTau = hoverRatio * tauMax;
+        const cursorX = xFor(selectedTau);
+        const timeDivisions = width < 520 ? 2 : 4;
+
+        model.samples.forEach((series, laneIndex) => {
+          const top = pad.top + laneIndex * (laneHeight + gap);
+          const yFor = value => top + (yMax - value) / (yMax - yMin) * laneHeight;
+
+          ctx.save();
+          ctx.font = width < 560 ? "600 11px ui-sans-serif, system-ui" : "600 12px ui-sans-serif, system-ui";
+          ctx.fillStyle = colors[series.key];
+          ctx.textAlign = "left";
+          ctx.textBaseline = "top";
+          const laneLabel = width < 560
+            ? `${series.label} · ζ=${series.zeta} · R=${formatResistance(series.resistance)}`
+            : `${series.label}  ζ=${series.zeta}  ${series.relation}  (${formatResistance(series.resistance)})`;
+          ctx.fillText(laneLabel, pad.left + 8, top + 7);
+
+          [-1, 0, 1].forEach(tick => {
+            const y = yFor(tick);
+            ctx.beginPath();
+            ctx.moveTo(pad.left, y);
+            ctx.lineTo(pad.left + plotWidth, y);
+            ctx.strokeStyle = tick === 0 ? colors.gridStrong : colors.grid;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.fillStyle = colors.text;
+            ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
+            ctx.textAlign = "right";
+            ctx.textBaseline = "middle";
+            ctx.fillText(String(tick), pad.left - 10, y);
+          });
+
+          for (let index = 0; index <= timeDivisions; index += 1) {
+            const tau = tauMax * index / timeDivisions;
+            const x = xFor(tau);
+            ctx.beginPath();
+            ctx.moveTo(x, top);
+            ctx.lineTo(x, top + laneHeight);
+            ctx.strokeStyle = colors.grid;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+
+          if (series.key === "under") {
+            const amplitude = 1 / Math.sqrt(1 - series.zeta * series.zeta);
+            const upper = series.points.map(point => ({
+              x: point.tau,
+              y: amplitude * Math.exp(-series.zeta * point.tau)
+            }));
+            const lower = upper.map(point => ({ x: point.x, y: -point.y }));
+            drawLine(ctx, upper, xFor, yFor, "rgba(85, 228, 255, 0.46)", 1, [5, 5]);
+            drawLine(ctx, lower, xFor, yFor, "rgba(85, 228, 255, 0.46)", 1, [5, 5]);
+          }
+
+          drawLine(
+            ctx,
+            series.points.map(point => ({ x: point.tau, y: point.y })),
+            xFor,
+            yFor,
+            colors[series.key],
+            2.25
+          );
+
+          ctx.beginPath();
+          ctx.moveTo(cursorX, top);
+          ctx.lineTo(cursorX, top + laneHeight);
+          ctx.strokeStyle = "rgba(243, 247, 255, 0.34)";
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 5]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          const state = response(series.zeta, selectedTau);
+          ctx.beginPath();
+          ctx.arc(cursorX, yFor(state.y), 4.3, 0, Math.PI * 2);
+          ctx.fillStyle = colors.panel;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = colors[series.key];
+          ctx.stroke();
+
+          ctx.restore();
+        });
+
+        ctx.save();
+        ctx.fillStyle = colors.text;
+        ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.textBaseline = "top";
+        for (let index = 0; index <= timeDivisions; index += 1) {
+          const tau = tauMax * index / timeDivisions;
+          const x = xFor(tau);
+          const label = formatTime(tau / model.omega0);
+          ctx.textAlign = index === 0 ? "left" : index === timeDivisions ? "right" : "center";
+          ctx.fillText(label, x, height - pad.bottom + 14);
+        }
+        ctx.restore();
+
+        const readoutLines = model.samples.map(series => {
+          const value = response(series.zeta, selectedTau).y * model.initialCurrent * 1e3;
+          return `<span style="color:${colors[series.key]}">${series.label}</span> ${value.toFixed(3)} mA`;
+        });
+        hoverReadout.innerHTML = `<strong>t = ${formatTime(selectedTau / model.omega0)}</strong><br>${readoutLines.join("<br>")}`;
+      }
+
+      function drawPolePlot() {
+        const { context: ctx, width, height } = prepareCanvas(poleCanvas);
+        ctx.clearRect(0, 0, width, height);
+
+        const pad = { left: 54, right: 24, top: 28, bottom: 42 };
+        const xMin = -4.2;
+        const xMax = 0.55;
+        const yMin = -1.25;
+        const yMax = 1.25;
+        const xFor = value => pad.left + (value - xMin) / (xMax - xMin) * (width - pad.left - pad.right);
+        const yFor = value => pad.top + (yMax - value) / (yMax - yMin) * (height - pad.top - pad.bottom);
+
+        ctx.save();
+        ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillStyle = colors.text;
+
+        [-4, -3, -2, -1, 0].forEach(tick => {
+          const x = xFor(tick);
+          ctx.beginPath();
+          ctx.moveTo(x, pad.top);
+          ctx.lineTo(x, height - pad.bottom);
+          ctx.strokeStyle = tick === 0 ? colors.gridStrong : colors.grid;
+          ctx.stroke();
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          ctx.fillText(String(tick), x, height - pad.bottom + 10);
+        });
+
+        [-1, 0, 1].forEach(tick => {
+          const y = yFor(tick);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y);
+          ctx.lineTo(width - pad.right, y);
+          ctx.strokeStyle = tick === 0 ? colors.gridStrong : colors.grid;
+          ctx.stroke();
+          ctx.textAlign = "right";
+          ctx.textBaseline = "middle";
+          ctx.fillText(tick === 0 ? "0" : `${tick > 0 ? "+" : ""}${tick}j`, pad.left - 9, y);
+        });
+
+        ctx.textAlign = "right";
+        ctx.textBaseline = "bottom";
+        ctx.fillText("Re{s}/ω₀", width - pad.right, height - 5);
+        ctx.textAlign = "left";
+        ctx.fillText("Im{s}/ω₀", pad.left, 16);
+
+        const poles = [
+          { key: "under", x: -0.25, y: Math.sqrt(1 - 0.25 * 0.25), label: "欠阻尼" },
+          { key: "under", x: -0.25, y: -Math.sqrt(1 - 0.25 * 0.25), label: "" },
+          { key: "critical", x: -1, y: 0, label: "临界 ×2", double: true },
+          { key: "over", x: -2 + Math.sqrt(3), y: 0, label: "过阻尼·慢" },
+          { key: "over", x: -2 - Math.sqrt(3), y: 0, label: "过阻尼·快" }
+        ];
+
+        poles.forEach(pole => {
+          const x = xFor(pole.x);
+          const y = yFor(pole.y);
+          ctx.strokeStyle = colors[pole.key];
+          ctx.lineWidth = 2.3;
+          const size = 5.5;
+          ctx.beginPath();
+          ctx.moveTo(x - size, y - size);
+          ctx.lineTo(x + size, y + size);
+          ctx.moveTo(x + size, y - size);
+          ctx.lineTo(x - size, y + size);
+          ctx.stroke();
+
+          if (pole.double) {
+            ctx.beginPath();
+            ctx.arc(x, y, 10, 0, Math.PI * 2);
+            ctx.strokeStyle = "rgba(255, 189, 102, 0.72)";
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          }
+
+          if (pole.label) {
+            ctx.fillStyle = colors[pole.key];
+            ctx.font = "600 11px ui-sans-serif, system-ui";
+            ctx.textAlign = pole.x < -3 ? "left" : "left";
+            ctx.textBaseline = pole.y < -0.5 ? "bottom" : "top";
+            const dx = pole.x < -3 ? 9 : 10;
+            const dy = pole.y < -0.5 ? -8 : 8;
+            ctx.fillText(pole.label, x + dx, y + dy);
+          }
+        });
+        ctx.restore();
+      }
+
+      function drawEnergyPlot() {
+        const { context: ctx, width, height } = prepareCanvas(energyCanvas);
+        ctx.clearRect(0, 0, width, height);
+
+        const regime = model.samples.find(item => item.key === selectedEnergy);
+        const pad = { left: 48, right: 20, top: 22, bottom: 42 };
+        const plotWidth = width - pad.left - pad.right;
+        const plotHeight = height - pad.top - pad.bottom;
+        const xFor = tau => pad.left + (tau / tauMax) * plotWidth;
+        const yFor = value => pad.top + (1.04 - value) / 1.04 * plotHeight;
+        const timeDivisions = width < 500 ? 2 : 4;
+
+        ctx.save();
+        ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillStyle = colors.text;
+
+        [0, 0.5, 1].forEach(tick => {
+          const y = yFor(tick);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y);
+          ctx.lineTo(width - pad.right, y);
+          ctx.strokeStyle = tick === 0 ? colors.gridStrong : colors.grid;
+          ctx.stroke();
+          ctx.textAlign = "right";
+          ctx.textBaseline = "middle";
+          ctx.fillText(tick.toFixed(tick === 0 ? 0 : 1), pad.left - 8, y);
+        });
+
+        for (let index = 0; index <= timeDivisions; index += 1) {
+          const tau = tauMax * index / timeDivisions;
+          const x = xFor(tau);
+          ctx.beginPath();
+          ctx.moveTo(x, pad.top);
+          ctx.lineTo(x, height - pad.bottom);
+          ctx.strokeStyle = colors.grid;
+          ctx.stroke();
+          ctx.textAlign = index === 0 ? "left" : index === timeDivisions ? "right" : "center";
+          ctx.textBaseline = "top";
+          ctx.fillText(formatTime(tau / model.omega0), x, height - pad.bottom + 11);
+        }
+
+        const inductor = regime.points.map(point => ({ x: point.tau, y: point.y * point.y }));
+        const capacitor = regime.points.map(point => ({ x: point.tau, y: point.dy * point.dy }));
+        const total = regime.points.map((point, index) => ({
+          x: point.tau,
+          y: inductor[index].y + capacitor[index].y
+        }));
+
+        drawLine(ctx, inductor, xFor, yFor, colors.under, 2);
+        drawLine(ctx, capacitor, xFor, yFor, colors.critical, 2);
+        drawLine(ctx, total, xFor, yFor, colors.green, 2.4);
+
+        ctx.fillStyle = colors.textStrong;
+        ctx.font = "600 11px ui-sans-serif, system-ui";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.fillText(`${regime.label} · 能量已按初始总储能归一化`, pad.left + 7, pad.top + 7);
+        ctx.restore();
+      }
+
+      function drawAll() {
+        drawComparison();
+        drawPolePlot();
+        drawEnergyPlot();
+      }
+
+      Object.values(controls).forEach(input => {
+        input.addEventListener("input", updateModel);
+      });
+
+      comparisonCanvas.addEventListener("pointermove", event => {
+        const rect = comparisonCanvas.getBoundingClientRect();
+        const left = rect.width < 560 ? 54 : 76;
+        const right = rect.width < 560 ? 16 : 26;
+        hoverRatio = Math.max(0, Math.min(1, (event.clientX - rect.left - left) / (rect.width - left - right)));
+        drawComparison();
+      });
+
+      comparisonCanvas.addEventListener("pointerleave", () => {
+        hoverRatio = 0;
+        drawComparison();
+      });
+
+      document.querySelectorAll("[data-regime]").forEach(button => {
+        button.addEventListener("click", () => {
+          selectedEnergy = button.dataset.regime;
+          document.querySelectorAll("[data-regime]").forEach(item => {
+            item.setAttribute("aria-pressed", String(item === button));
+          });
+          drawEnergyPlot();
+        });
+      });
+
+      window.addEventListener("resize", drawAll);
+      updateModel();
+    })();
+  </script>
+</body>
+</html>

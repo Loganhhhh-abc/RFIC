@@ -75,6 +75,26 @@
       box-shadow: 0 0 12px var(--cyan);
     }
 
+    .page-link {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      margin: 0 0 24px;
+      padding: 9px 13px;
+      border: 1px solid rgba(82, 227, 255, 0.24);
+      border-radius: 999px;
+      color: var(--cyan);
+      background: rgba(82, 227, 255, 0.06);
+      font-size: 0.78rem;
+      text-decoration: none;
+      transition: border-color 160ms ease, background 160ms ease;
+    }
+
+    .page-link:hover {
+      border-color: rgba(82, 227, 255, 0.48);
+      background: rgba(82, 227, 255, 0.10);
+    }
+
     h1 {
       max-width: 760px;
       margin: 0;
@@ -472,6 +492,7 @@
 
 <body>
   <main>
+    <a class="page-link" href="./parallel-rlc.html">查看并联 RLC 三种阻尼对比 →</a>
     <div class="eyebrow">Circuit transient lab</div>
     <h1>RLC 震荡<br>时域波形</h1>
     <p class="lead">
