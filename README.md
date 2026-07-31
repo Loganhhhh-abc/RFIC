@@ -4,7 +4,8 @@
 
 ## 页面
 
-- `index.html`：串联 RLC 零输入响应，可调 `R / L / C / V₀`
+- `index.html`：所有交互实验的总入口
+- `series-rlc.html`：串联 RLC 零输入响应，可调 `R / L / C / V₀`
 - `parallel-rlc.html`：并联 RLC 欠阻尼、临界阻尼、过阻尼对比，可调 `L / C / I₀`
 
 并联页面同时展示：

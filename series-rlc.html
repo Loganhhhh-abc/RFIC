@@ -1,0 +1,925 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="可交互的串联 RLC 零输入响应时域演示">
+  <title>串联 RLC 震荡时域波形</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07111f;
+      --panel: rgba(13, 27, 47, 0.78);
+      --panel-strong: #101f35;
+      --line: rgba(148, 180, 220, 0.16);
+      --text: #f3f7ff;
+      --muted: #9dafc7;
+      --cyan: #52e3ff;
+      --cyan-strong: #13c4ed;
+      --amber: #ffb45d;
+      --green: #6fffb0;
+      --red: #ff7d86;
+      --shadow: 0 24px 80px rgba(0, 0, 0, 0.38);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 18% 12%, rgba(31, 143, 207, 0.18), transparent 32rem),
+        radial-gradient(circle at 82% 4%, rgba(70, 216, 186, 0.12), transparent 28rem),
+        linear-gradient(145deg, #050b14 0%, var(--bg) 48%, #071526 100%);
+    }
+
+    body::before {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      content: "";
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+      background-size: 28px 28px;
+      mask-image: linear-gradient(to bottom, black, transparent 80%);
+    }
+
+    main {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 48px 0 40px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 14px;
+      color: var(--cyan);
+      font-size: 0.78rem;
+      font-weight: 750;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      width: 28px;
+      height: 1px;
+      content: "";
+      background: var(--cyan);
+      box-shadow: 0 0 12px var(--cyan);
+    }
+
+    .page-link {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      margin: 0 0 24px;
+      padding: 9px 13px;
+      border: 1px solid rgba(82, 227, 255, 0.24);
+      border-radius: 999px;
+      color: var(--cyan);
+      background: rgba(82, 227, 255, 0.06);
+      font-size: 0.78rem;
+      text-decoration: none;
+      transition: border-color 160ms ease, background 160ms ease;
+    }
+
+    .page-link:hover {
+      border-color: rgba(82, 227, 255, 0.48);
+      background: rgba(82, 227, 255, 0.10);
+    }
+
+    h1 {
+      max-width: 760px;
+      margin: 0;
+      font-size: clamp(2.2rem, 6vw, 4.7rem);
+      font-weight: 760;
+      letter-spacing: -0.055em;
+      line-height: 0.98;
+    }
+
+    .lead {
+      max-width: 720px;
+      margin: 20px 0 34px;
+      color: var(--muted);
+      font-size: clamp(1rem, 2vw, 1.16rem);
+      line-height: 1.75;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 292px;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .card {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+    }
+
+    .scope-card {
+      min-height: 570px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .scope-header {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 22px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .scope-title {
+      min-width: 0;
+    }
+
+    .scope-title h2 {
+      margin: 0 0 6px;
+      font-size: 1.04rem;
+      letter-spacing: -0.02em;
+    }
+
+    .scope-title p {
+      overflow: hidden;
+      margin: 0;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.76rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .badge {
+      flex: 0 0 auto;
+      padding: 7px 10px;
+      border: 1px solid rgba(111, 255, 176, 0.24);
+      border-radius: 999px;
+      color: var(--green);
+      background: rgba(111, 255, 176, 0.07);
+      font-size: 0.72rem;
+      font-weight: 760;
+    }
+
+    .plot-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 380px;
+      padding: 12px 12px 0;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      min-height: 368px;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .readout {
+      position: absolute;
+      top: 25px;
+      left: 34px;
+      pointer-events: none;
+    }
+
+    .readout span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.68rem;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+    }
+
+    .readout strong {
+      display: block;
+      margin-top: 4px;
+      color: var(--cyan);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: clamp(1.15rem, 3vw, 1.65rem);
+      font-weight: 620;
+      text-shadow: 0 0 18px rgba(82, 227, 255, 0.28);
+    }
+
+    .legend {
+      display: flex;
+      gap: 18px;
+      padding: 13px 22px 17px;
+      color: var(--muted);
+      font-size: 0.76rem;
+    }
+
+    .legend span {
+      display: inline-flex;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .legend i {
+      width: 17px;
+      height: 2px;
+      display: inline-block;
+      background: var(--cyan);
+      box-shadow: 0 0 8px rgba(82, 227, 255, 0.6);
+    }
+
+    .legend .cursor-line {
+      background: var(--amber);
+      box-shadow: none;
+    }
+
+    .controls {
+      padding: 22px;
+    }
+
+    .controls h2 {
+      margin: 0 0 6px;
+      font-size: 1rem;
+    }
+
+    .controls > p {
+      margin: 0 0 22px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.5;
+    }
+
+    .control {
+      margin-bottom: 21px;
+    }
+
+    .control label {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 9px;
+      color: #dfe8f7;
+      font-size: 0.78rem;
+      font-weight: 650;
+    }
+
+    .control output {
+      color: var(--cyan);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.74rem;
+      font-weight: 500;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 4px;
+      margin: 0;
+      appearance: none;
+      border-radius: 999px;
+      outline: none;
+      background: linear-gradient(90deg, var(--cyan-strong) var(--fill, 50%), #263b56 var(--fill, 50%));
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      width: 17px;
+      height: 17px;
+      appearance: none;
+      border: 3px solid #dff9ff;
+      border-radius: 50%;
+      background: var(--cyan-strong);
+      box-shadow: 0 0 0 5px rgba(82, 227, 255, 0.08);
+      cursor: grab;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border: 3px solid #dff9ff;
+      border-radius: 50%;
+      background: var(--cyan-strong);
+      cursor: grab;
+    }
+
+    .button-row {
+      display: grid;
+      grid-template-columns: 1fr 46px;
+      gap: 9px;
+      margin-top: 4px;
+    }
+
+    button {
+      min-height: 44px;
+      border: 0;
+      border-radius: 12px;
+      color: #031017;
+      background: linear-gradient(135deg, #76ecff, #34cbe8);
+      box-shadow: 0 9px 26px rgba(23, 191, 224, 0.2);
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 160ms ease, filter 160ms ease;
+    }
+
+    button:hover {
+      filter: brightness(1.07);
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    button.secondary {
+      color: var(--text);
+      background: #1a2e48;
+      box-shadow: none;
+      font-size: 1rem;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .stat {
+      min-width: 0;
+      padding: 16px 17px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(11, 24, 41, 0.72);
+    }
+
+    .stat span {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--muted);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .stat strong {
+      display: block;
+      overflow: hidden;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: clamp(0.87rem, 2vw, 1.04rem);
+      font-weight: 570;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .principle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin-top: 18px;
+    }
+
+    .note {
+      padding: 21px 22px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgba(9, 20, 35, 0.72);
+    }
+
+    .note h3 {
+      margin: 0 0 8px;
+      font-size: 0.86rem;
+    }
+
+    .note p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.8rem;
+      line-height: 1.7;
+    }
+
+    .equation {
+      color: #d8f8ff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    footer {
+      padding-top: 25px;
+      color: #6f839d;
+      font-size: 0.7rem;
+      text-align: center;
+    }
+
+    @media (max-width: 840px) {
+      main {
+        width: min(100% - 22px, 720px);
+        padding-top: 30px;
+      }
+
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .scope-card {
+        min-height: 510px;
+      }
+
+      .controls {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        column-gap: 22px;
+      }
+
+      .controls h2,
+      .controls > p,
+      .button-row {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 580px) {
+      .scope-header {
+        align-items: flex-start;
+      }
+
+      .scope-title p {
+        max-width: 210px;
+      }
+
+      .plot-wrap {
+        min-height: 330px;
+      }
+
+      canvas {
+        min-height: 320px;
+      }
+
+      .controls {
+        display: block;
+      }
+
+      .stats {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .principle {
+        grid-template-columns: 1fr;
+      }
+
+      .legend {
+        flex-wrap: wrap;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <a class="page-link" href="./index.html">← 返回总入口</a>
+    <div class="eyebrow">Circuit transient lab</div>
+    <h1>串联 RLC<br>时域波形</h1>
+    <p class="lead">
+      给电容一个初始电压，然后断开外部电源。电场能与磁场能来回交换，
+      电阻持续耗散能量，于是振幅按指数包络衰减。
+    </p>
+
+    <section class="workspace" aria-label="RLC 波形与参数控制">
+      <article class="card scope-card">
+        <header class="scope-header">
+          <div class="scope-title">
+            <h2>电容电压 v<sub>C</sub>(t)</h2>
+            <p id="modelText">L·C·v″ + R·C·v′ + v = 0</p>
+          </div>
+          <span class="badge" id="modeBadge">欠阻尼 · 发生震荡</span>
+        </header>
+
+        <div class="plot-wrap">
+          <canvas id="plot" aria-label="RLC 电容电压时域波形图"></canvas>
+          <div class="readout" aria-hidden="true">
+            <span>当前电容电压</span>
+            <strong id="voltageReadout">1.000 V</strong>
+          </div>
+        </div>
+
+        <div class="legend" aria-hidden="true">
+          <span><i></i>v<sub>C</sub>(t)</span>
+          <span><i class="cursor-line"></i>动画时刻</span>
+          <span>横轴：时间</span>
+          <span>纵轴：电压</span>
+        </div>
+      </article>
+
+      <aside class="card controls">
+        <h2>改变电路参数</h2>
+        <p>拖动滑杆，观察阻尼与振荡频率怎样变化。</p>
+
+        <div class="control">
+          <label for="resistance">电阻 R <output id="rOut">12 Ω</output></label>
+          <input id="resistance" type="range" min="0" max="200" step="1" value="12">
+        </div>
+
+        <div class="control">
+          <label for="inductance">电感 L <output id="lOut">10 mH</output></label>
+          <input id="inductance" type="range" min="1" max="100" step="1" value="10">
+        </div>
+
+        <div class="control">
+          <label for="capacitance">电容 C <output id="cOut">10 μF</output></label>
+          <input id="capacitance" type="range" min="1" max="100" step="1" value="10">
+        </div>
+
+        <div class="control">
+          <label for="initialVoltage">初始电压 V₀ <output id="vOut">1.0 V</output></label>
+          <input id="initialVoltage" type="range" min="0.5" max="5" step="0.1" value="1">
+        </div>
+
+        <div class="button-row">
+          <button id="playButton" type="button">▶ 重新播放</button>
+          <button id="resetButton" class="secondary" type="button" aria-label="恢复默认参数" title="恢复默认参数">↺</button>
+        </div>
+      </aside>
+    </section>
+
+    <section class="stats" aria-label="RLC 计算结果">
+      <div class="stat">
+        <span>固有频率 f₀</span>
+        <strong id="f0Stat">503.3 Hz</strong>
+      </div>
+      <div class="stat">
+        <span>阻尼比 ζ</span>
+        <strong id="zetaStat">0.190</strong>
+      </div>
+      <div class="stat">
+        <span>阻尼振荡频率 f<sub>d</sub></span>
+        <strong id="fdStat">494.1 Hz</strong>
+      </div>
+      <div class="stat">
+        <span>显示时间</span>
+        <strong id="timeStat">12.1 ms</strong>
+      </div>
+    </section>
+
+    <section class="principle">
+      <div class="note">
+        <h3>为什么波形会来回过零？</h3>
+        <p>电容电压降到零时，电感电流不会突变。电感继续给电容反向充电，因此电压越过零点并反向。</p>
+      </div>
+      <div class="note">
+        <h3>R 决定什么？</h3>
+        <p>
+          阻尼比 <span class="equation">ζ = R / 2 · √(C / L)</span>。
+          当 <span class="equation">ζ &lt; 1</span> 时会震荡；增大 R，衰减更快，直到不再过零。
+        </p>
+      </div>
+    </section>
+
+    <footer>Series RLC · Source-free response · Initial current i(0) = 0</footer>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const canvas = document.getElementById("plot");
+      const ctx = canvas.getContext("2d");
+      const controls = {
+        R: document.getElementById("resistance"),
+        LmH: document.getElementById("inductance"),
+        CuF: document.getElementById("capacitance"),
+        V0: document.getElementById("initialVoltage")
+      };
+      const outputs = {
+        R: document.getElementById("rOut"),
+        LmH: document.getElementById("lOut"),
+        CuF: document.getElementById("cOut"),
+        V0: document.getElementById("vOut")
+      };
+      const modeBadge = document.getElementById("modeBadge");
+      const voltageReadout = document.getElementById("voltageReadout");
+      const playButton = document.getElementById("playButton");
+      const resetButton = document.getElementById("resetButton");
+      const stats = {
+        f0: document.getElementById("f0Stat"),
+        zeta: document.getElementById("zetaStat"),
+        fd: document.getElementById("fdStat"),
+        time: document.getElementById("timeStat")
+      };
+
+      const defaults = { R: 12, LmH: 10, CuF: 10, V0: 1 };
+      let samples = [];
+      let totalTime = 0.012;
+      let animationStart = performance.now();
+      let animationId = 0;
+      let playing = true;
+      let hoverRatio = null;
+      let currentRatio = 0;
+      let lastWidth = 0;
+      let lastHeight = 0;
+
+      function values() {
+        return {
+          R: Number(controls.R.value),
+          L: Number(controls.LmH.value) * 1e-3,
+          C: Number(controls.CuF.value) * 1e-6,
+          V0: Number(controls.V0.value)
+        };
+      }
+
+      function formatTime(seconds) {
+        if (seconds < 1e-3) return `${(seconds * 1e6).toFixed(0)} μs`;
+        if (seconds < 1) return `${(seconds * 1e3).toFixed(1)} ms`;
+        return `${seconds.toFixed(2)} s`;
+      }
+
+      function formatFrequency(hz) {
+        if (hz >= 1000) return `${(hz / 1000).toFixed(2)} kHz`;
+        return `${hz.toFixed(1)} Hz`;
+      }
+
+      function updateSliderFill(input) {
+        const min = Number(input.min);
+        const max = Number(input.max);
+        const value = Number(input.value);
+        input.style.setProperty("--fill", `${((value - min) / (max - min)) * 100}%`);
+      }
+
+      function responseAt(t, p) {
+        const alpha = p.R / (2 * p.L);
+        const omega0 = 1 / Math.sqrt(p.L * p.C);
+        const delta = alpha * alpha - omega0 * omega0;
+
+        if (Math.abs(delta) < omega0 * omega0 * 1e-8) {
+          return p.V0 * Math.exp(-alpha * t) * (1 + alpha * t);
+        }
+
+        if (delta < 0) {
+          const omegaD = Math.sqrt(-delta);
+          return p.V0 * Math.exp(-alpha * t) *
+            (Math.cos(omegaD * t) + (alpha / omegaD) * Math.sin(omegaD * t));
+        }
+
+        const root = Math.sqrt(delta);
+        const s1 = -alpha + root;
+        const s2 = -alpha - root;
+        const a = -p.V0 * s2 / (s1 - s2);
+        const b = p.V0 - a;
+        return a * Math.exp(s1 * t) + b * Math.exp(s2 * t);
+      }
+
+      function calculate() {
+        const p = values();
+        const omega0 = 1 / Math.sqrt(p.L * p.C);
+        const f0 = omega0 / (2 * Math.PI);
+        const alpha = p.R / (2 * p.L);
+        const zeta = alpha / omega0;
+
+        if (zeta < 1) {
+          const omegaD = omega0 * Math.sqrt(1 - zeta * zeta);
+          const period = 2 * Math.PI / omegaD;
+          const decayWindow = alpha > 0 ? 5 / alpha : 6 * period;
+          totalTime = Math.max(5.5 * period, Math.min(decayWindow, 10 * period));
+          stats.fd.textContent = formatFrequency(omegaD / (2 * Math.PI));
+          modeBadge.textContent = "欠阻尼 · 发生震荡";
+          modeBadge.style.color = "var(--green)";
+          modeBadge.style.borderColor = "rgba(111, 255, 176, 0.24)";
+          modeBadge.style.background = "rgba(111, 255, 176, 0.07)";
+        } else if (Math.abs(zeta - 1) < 0.015) {
+          totalTime = 7 / omega0;
+          stats.fd.textContent = "—";
+          modeBadge.textContent = "临界阻尼 · 最快回零";
+          modeBadge.style.color = "var(--amber)";
+          modeBadge.style.borderColor = "rgba(255, 180, 93, 0.28)";
+          modeBadge.style.background = "rgba(255, 180, 93, 0.07)";
+        } else {
+          const slowPole = alpha - Math.sqrt(alpha * alpha - omega0 * omega0);
+          totalTime = Math.min(10 / slowPole, 0.8);
+          stats.fd.textContent = "—";
+          modeBadge.textContent = "过阻尼 · 不再震荡";
+          modeBadge.style.color = "var(--red)";
+          modeBadge.style.borderColor = "rgba(255, 125, 134, 0.26)";
+          modeBadge.style.background = "rgba(255, 125, 134, 0.07)";
+        }
+
+        samples = Array.from({ length: 1400 }, (_, index) => {
+          const t = totalTime * index / 1399;
+          return { t, v: responseAt(t, p) };
+        });
+
+        outputs.R.value = `${p.R.toFixed(0)} Ω`;
+        outputs.LmH.value = `${(p.L * 1e3).toFixed(0)} mH`;
+        outputs.CuF.value = `${(p.C * 1e6).toFixed(0)} μF`;
+        outputs.V0.value = `${p.V0.toFixed(1)} V`;
+        stats.f0.textContent = formatFrequency(f0);
+        stats.zeta.textContent = zeta.toFixed(3);
+        stats.time.textContent = formatTime(totalTime);
+
+        Object.values(controls).forEach(updateSliderFill);
+        restartAnimation();
+      }
+
+      function niceStep(range, targetTicks) {
+        const rough = range / targetTicks;
+        const magnitude = 10 ** Math.floor(Math.log10(rough));
+        const residual = rough / magnitude;
+        const nice = residual >= 5 ? 5 : residual >= 2 ? 2 : 1;
+        return nice * magnitude;
+      }
+
+      function sizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const width = Math.max(1, Math.round(rect.width * dpr));
+        const height = Math.max(1, Math.round(rect.height * dpr));
+        if (width !== lastWidth || height !== lastHeight) {
+          canvas.width = width;
+          canvas.height = height;
+          lastWidth = width;
+          lastHeight = height;
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { width: rect.width, height: rect.height };
+      }
+
+      function draw(ratio = currentRatio) {
+        const { width, height } = sizeCanvas();
+        const p = values();
+        const pad = { left: 58, right: 20, top: 70, bottom: 42 };
+        const plotWidth = Math.max(1, width - pad.left - pad.right);
+        const plotHeight = Math.max(1, height - pad.top - pad.bottom);
+        const yLimit = p.V0 * 1.16;
+
+        ctx.clearRect(0, 0, width, height);
+
+        const xFor = t => pad.left + (t / totalTime) * plotWidth;
+        const yFor = v => pad.top + (1 - (v + yLimit) / (2 * yLimit)) * plotHeight;
+
+        ctx.save();
+        ctx.strokeStyle = "rgba(157, 175, 199, 0.12)";
+        ctx.fillStyle = "rgba(157, 175, 199, 0.58)";
+        ctx.lineWidth = 1;
+        ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
+
+        const yStep = niceStep(2 * yLimit, 5);
+        for (let v = -Math.floor(yLimit / yStep) * yStep; v <= yLimit + yStep * 0.5; v += yStep) {
+          const y = yFor(v);
+          if (y < pad.top - 1 || y > pad.top + plotHeight + 1) continue;
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y);
+          ctx.lineTo(pad.left + plotWidth, y);
+          ctx.stroke();
+          ctx.textAlign = "right";
+          ctx.textBaseline = "middle";
+          ctx.fillText(`${Math.abs(v) < 1e-9 ? "0" : v.toFixed(1)} V`, pad.left - 10, y);
+        }
+
+        for (let index = 0; index <= 6; index += 1) {
+          const t = totalTime * index / 6;
+          const x = xFor(t);
+          ctx.beginPath();
+          ctx.moveTo(x, pad.top);
+          ctx.lineTo(x, pad.top + plotHeight);
+          ctx.stroke();
+          ctx.textAlign = index === 0 ? "left" : index === 6 ? "right" : "center";
+          ctx.textBaseline = "top";
+          ctx.fillText(formatTime(t), x, pad.top + plotHeight + 12);
+        }
+
+        const zeroY = yFor(0);
+        ctx.strokeStyle = "rgba(205, 224, 247, 0.30)";
+        ctx.beginPath();
+        ctx.moveTo(pad.left, zeroY);
+        ctx.lineTo(pad.left + plotWidth, zeroY);
+        ctx.stroke();
+
+        ctx.beginPath();
+        samples.forEach((sample, index) => {
+          const x = xFor(sample.t);
+          const y = yFor(sample.v);
+          if (index === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.lineWidth = 7;
+        ctx.strokeStyle = "rgba(82, 227, 255, 0.08)";
+        ctx.stroke();
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = "#52e3ff";
+        ctx.shadowColor = "rgba(82, 227, 255, 0.34)";
+        ctx.shadowBlur = 8;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        const clampedRatio = Math.max(0, Math.min(1, ratio));
+        const sampleIndex = Math.min(samples.length - 1, Math.round(clampedRatio * (samples.length - 1)));
+        const selected = samples[sampleIndex];
+        const markerX = xFor(selected.t);
+        const markerY = yFor(selected.v);
+
+        ctx.setLineDash([4, 5]);
+        ctx.strokeStyle = "rgba(255, 180, 93, 0.68)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(markerX, pad.top);
+        ctx.lineTo(markerX, pad.top + plotHeight);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.beginPath();
+        ctx.arc(markerX, markerY, 5, 0, Math.PI * 2);
+        ctx.fillStyle = "#07111f";
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "#ffb45d";
+        ctx.stroke();
+
+        voltageReadout.textContent = `${selected.v.toFixed(3)} V`;
+        ctx.restore();
+      }
+
+      function animate(now) {
+        if (!playing) return;
+        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const duration = reducedMotion ? 1 : 6200;
+        currentRatio = Math.min(1, (now - animationStart) / duration);
+        draw(hoverRatio ?? currentRatio);
+
+        if (currentRatio < 1) {
+          animationId = requestAnimationFrame(animate);
+        } else {
+          playing = false;
+          playButton.textContent = "▶ 重新播放";
+        }
+      }
+
+      function restartAnimation() {
+        cancelAnimationFrame(animationId);
+        currentRatio = 0;
+        animationStart = performance.now();
+        playing = true;
+        playButton.textContent = "Ⅱ 暂停";
+        animationId = requestAnimationFrame(animate);
+      }
+
+      function toggleAnimation() {
+        if (playing) {
+          playing = false;
+          cancelAnimationFrame(animationId);
+          playButton.textContent = "▶ 继续";
+          draw(hoverRatio ?? currentRatio);
+        } else if (currentRatio >= 1) {
+          restartAnimation();
+        } else {
+          playing = true;
+          animationStart = performance.now() - currentRatio * 6200;
+          playButton.textContent = "Ⅱ 暂停";
+          animationId = requestAnimationFrame(animate);
+        }
+      }
+
+      Object.values(controls).forEach(input => {
+        input.addEventListener("input", calculate);
+      });
+
+      canvas.addEventListener("pointermove", event => {
+        const rect = canvas.getBoundingClientRect();
+        const padLeft = 58;
+        const padRight = 20;
+        hoverRatio = Math.max(0, Math.min(1, (event.clientX - rect.left - padLeft) / (rect.width - padLeft - padRight)));
+        draw(hoverRatio);
+      });
+
+      canvas.addEventListener("pointerleave", () => {
+        hoverRatio = null;
+        draw(currentRatio);
+      });
+
+      playButton.addEventListener("click", toggleAnimation);
+      resetButton.addEventListener("click", () => {
+        Object.entries(defaults).forEach(([key, value]) => {
+          controls[key].value = value;
+        });
+        calculate();
+      });
+
+      window.addEventListener("resize", () => draw(hoverRatio ?? currentRatio));
+      calculate();
+    })();
+  </script>
+</body>
+</html>
