@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="串联 RLC 过阻尼放电过程中电流、电阻、电感和电容电压极性的交互图解">
+  <title>串联 RLC 放电极性图解</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07111f;
+      --panel: rgba(13, 27, 47, 0.82);
+      --panel-strong: #101f35;
+      --line: rgba(148, 180, 220, 0.17);
+      --text: #f3f7ff;
+      --muted: #9dafc7;
+      --cyan: #55e4ff;
+      --amber: #ffbd66;
+      --coral: #ff7f8b;
+      --green: #73f4ae;
+      --shadow: 0 24px 80px rgba(0, 0, 0, 0.38);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 9%, rgba(31, 143, 207, 0.18), transparent 32rem),
+        radial-gradient(circle at 86% 4%, rgba(255, 189, 102, 0.10), transparent 27rem),
+        linear-gradient(145deg, #050b14 0%, var(--bg) 48%, #071526 100%);
+    }
+
+    body::before {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      content: "";
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+      background-size: 28px 28px;
+      mask-image: linear-gradient(to bottom, black, transparent 84%);
+    }
+
+    a {
+      color: inherit;
+    }
+
+    main {
+      width: min(1120px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 34px 0 42px;
+    }
+
+    .topbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 42px;
+    }
+
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 38px;
+      padding: 0 13px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      background: rgba(13, 27, 47, 0.58);
+      font-size: 0.76rem;
+      text-decoration: none;
+      transition: color 160ms ease, border-color 160ms ease;
+    }
+
+    .nav-link:hover {
+      color: var(--text);
+      border-color: rgba(85, 228, 255, 0.42);
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.75fr);
+      gap: 28px;
+      align-items: end;
+      margin-bottom: 24px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 14px;
+      color: var(--cyan);
+      font-size: 0.76rem;
+      font-weight: 720;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      width: 28px;
+      height: 1px;
+      content: "";
+      background: var(--cyan);
+      box-shadow: 0 0 12px var(--cyan);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2.35rem, 6vw, 4.7rem);
+      font-weight: 760;
+      letter-spacing: -0.055em;
+      line-height: 0.98;
+    }
+
+    .lead {
+      max-width: 720px;
+      margin: 19px 0 0;
+      color: var(--muted);
+      font-size: clamp(0.96rem, 2vw, 1.08rem);
+      line-height: 1.75;
+    }
+
+    .reference-card {
+      padding: 19px 20px;
+      border: 1px solid rgba(255, 189, 102, 0.24);
+      border-radius: 18px;
+      background: linear-gradient(145deg, rgba(255, 189, 102, 0.09), rgba(13, 27, 47, 0.64));
+    }
+
+    .reference-card span {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--amber);
+      font-size: 0.68rem;
+      font-weight: 750;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+    }
+
+    .reference-card strong {
+      display: block;
+      font-size: 0.94rem;
+      font-weight: 650;
+      line-height: 1.65;
+    }
+
+    .reference-card p {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 0.76rem;
+      line-height: 1.6;
+    }
+
+    .card {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+    }
+
+    .stage-picker {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(7, 17, 31, 0.68);
+    }
+
+    .stage-picker button {
+      min-height: 48px;
+      padding: 7px 9px;
+      border: 1px solid transparent;
+      border-radius: 11px;
+      color: var(--muted);
+      background: transparent;
+      font: inherit;
+      font-size: 0.73rem;
+      cursor: pointer;
+      transition: color 150ms ease, border-color 150ms ease, background 150ms ease;
+    }
+
+    .stage-picker button:hover {
+      color: var(--text);
+      background: rgba(85, 228, 255, 0.05);
+    }
+
+    .stage-picker button[aria-pressed="true"] {
+      border-color: rgba(85, 228, 255, 0.30);
+      color: #06151e;
+      background: var(--cyan);
+      font-weight: 750;
+    }
+
+    .diagram-card {
+      margin-bottom: 18px;
+    }
+
+    .card-head {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 21px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .card-head h2 {
+      margin: 0;
+      font-size: 1rem;
+      letter-spacing: -0.02em;
+    }
+
+    .card-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.73rem;
+    }
+
+    .diagram-wrap {
+      position: relative;
+      padding: 8px 12px 0;
+    }
+
+    #circuitCanvas {
+      width: 100%;
+      height: 390px;
+      display: block;
+    }
+
+    .stage-summary {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(310px, 0.7fr);
+      gap: 18px;
+      padding: 0 21px 21px;
+    }
+
+    .stage-copy {
+      padding: 16px 17px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: rgba(7, 17, 31, 0.58);
+    }
+
+    .stage-copy strong {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--cyan);
+      font-size: 0.89rem;
+      font-weight: 680;
+    }
+
+    .stage-copy p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.7;
+    }
+
+    .sign-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+    }
+
+    .sign-item {
+      min-width: 0;
+      padding: 13px 10px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      text-align: center;
+      background: rgba(7, 17, 31, 0.58);
+    }
+
+    .sign-item span {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.67rem;
+    }
+
+    .sign-item strong {
+      display: block;
+      overflow: hidden;
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .lower-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(285px, 0.8fr);
+      gap: 18px;
+    }
+
+    #waveCanvas {
+      width: 100%;
+      height: 350px;
+      display: block;
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 10px 21px 17px;
+      color: var(--muted);
+      font-size: 0.7rem;
+    }
+
+    .legend span {
+      display: inline-flex;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .legend i {
+      width: 17px;
+      height: 2px;
+      display: inline-block;
+      background: var(--cyan);
+    }
+
+    .logic-card {
+      padding: 21px;
+    }
+
+    .logic-card h2 {
+      margin: 0 0 16px;
+      font-size: 1rem;
+    }
+
+    .equation {
+      padding: 13px 14px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      color: #d8f8ff;
+      background: rgba(5, 15, 27, 0.58);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      line-height: 1.7;
+    }
+
+    .logic-list {
+      display: grid;
+      gap: 12px;
+      margin: 17px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .logic-list li {
+      position: relative;
+      padding-left: 17px;
+      color: var(--muted);
+      font-size: 0.77rem;
+      line-height: 1.65;
+    }
+
+    .logic-list li::before {
+      position: absolute;
+      top: 0.62em;
+      left: 0;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      content: "";
+      background: var(--amber);
+      box-shadow: 0 0 9px rgba(255, 189, 102, 0.48);
+    }
+
+    .key-conclusion {
+      margin-top: 17px;
+      padding: 14px 15px;
+      border: 1px solid rgba(255, 127, 139, 0.23);
+      border-radius: 13px;
+      color: #ffc5ca;
+      background: rgba(255, 127, 139, 0.07);
+      font-size: 0.78rem;
+      font-weight: 650;
+      line-height: 1.65;
+    }
+
+    footer {
+      padding-top: 24px;
+      color: #6f839d;
+      font-size: 0.69rem;
+      text-align: center;
+    }
+
+    @media (max-width: 840px) {
+      main {
+        width: min(100% - 22px, 720px);
+      }
+
+      .hero,
+      .lower-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .reference-card {
+        max-width: 520px;
+      }
+
+      .stage-summary {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .stage-picker {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .stage-picker button:last-child {
+        grid-column: 1 / -1;
+      }
+
+      .card-head {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      #circuitCanvas {
+        height: 340px;
+      }
+
+      .stage-summary {
+        padding-inline: 13px;
+      }
+
+      .sign-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      #waveCanvas {
+        height: 320px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <nav class="topbar" aria-label="页面导航">
+      <a class="nav-link" href="./index.html">← 总入口</a>
+      <a class="nav-link" href="./series-rlc.html">串联 RLC 波形</a>
+    </nav>
+
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Series RLC polarity map</div>
+        <h1>串联 RLC<br>放电极性图解</h1>
+        <p class="lead">统一采用顺时针电流 i(t)。点击五个阶段，观察电流变化怎样决定电感电压的实际极性。</p>
+      </div>
+
+      <aside class="reference-card">
+        <span>固定参考方向</span>
+        <strong>i：顺时针<br>v<sub>R</sub>、v<sub>L</sub>、v<sub>C</sub>：左正右负</strong>
+        <p>电容支路电流从右向左，因此 i = −C·dv<sub>C</sub>/dt。</p>
+      </aside>
+    </section>
+
+    <div class="stage-picker" role="group" aria-label="选择放电阶段">
+      <button type="button" data-stage="0" aria-pressed="true">t = 0⁺</button>
+      <button type="button" data-stage="1" aria-pressed="false">电流上升</button>
+      <button type="button" data-stage="2" aria-pressed="false">电流最大</button>
+      <button type="button" data-stage="3" aria-pressed="false">电流下降</button>
+      <button type="button" data-stage="4" aria-pressed="false">t → ∞</button>
+    </div>
+
+    <section class="card diagram-card">
+      <header class="card-head">
+        <h2>电路中的参考极性与实际极性</h2>
+        <p>上方灰色符号始终是参考定义；彩色标签表示当前实际极性。</p>
+      </header>
+
+      <div class="diagram-wrap">
+        <canvas id="circuitCanvas" aria-label="串联 RLC 放电电流方向和元件实际极性图"></canvas>
+      </div>
+
+      <div class="stage-summary">
+        <div class="stage-copy">
+          <strong id="stageTitle">刚接通：电流尚未建立</strong>
+          <p id="stageDescription">i(0⁺)=0，但 di/dt&gt;0，所以 vR=0、vL=vC&gt;0。此时电感承担全部电容电压。</p>
+        </div>
+
+        <div class="sign-grid" aria-label="当前各量符号">
+          <div class="sign-item"><span>i</span><strong id="iSign">0</strong></div>
+          <div class="sign-item"><span>vR</span><strong id="rSign">0</strong></div>
+          <div class="sign-item"><span>vL</span><strong id="lSign">&gt; 0</strong></div>
+          <div class="sign-item"><span>vC</span><strong id="cSign">&gt; 0</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="lower-grid">
+      <article class="card">
+        <header class="card-head">
+          <h2>过阻尼放电的符号变化</h2>
+          <p>示意参数：R=100 Ω，L=10 mH，C=10 μF</p>
+        </header>
+        <div class="diagram-wrap">
+          <canvas id="waveCanvas" aria-label="过阻尼放电过程中电流和各元件电压的示意波形"></canvas>
+        </div>
+        <div class="legend" aria-hidden="true">
+          <span><i style="background:#55e4ff"></i>i / i<sub>max</sub></span>
+          <span><i style="background:#ff7f8b"></i>v<sub>R</sub> / V₀</span>
+          <span><i style="background:#ffbd66"></i>v<sub>L</sub> / V₀</span>
+          <span><i style="background:#73f4ae"></i>v<sub>C</sub> / V₀</span>
+        </div>
+      </article>
+
+      <aside class="card logic-card">
+        <h2>判断顺序</h2>
+        <div class="equation">vR + vL − vC = 0<br>vC = vR + vL</div>
+        <ul class="logic-list">
+          <li>i&gt;0，所以除端点外 vR=Ri 始终为正，实际极性保持左正右负。</li>
+          <li>di/dt&gt;0 时 vL&gt;0；di/dt=0 时 vL=0；di/dt&lt;0 时 vL&lt;0。</li>
+          <li>过阻尼条件下 vC 始终为正并单调衰减，不发生极性反转。</li>
+        </ul>
+        <div class="key-conclusion">只有 vL 在电流达到最大值时穿过零点并翻转实际极性。</div>
+      </aside>
+    </section>
+
+    <footer>固定参考极性不变；电压为负表示实际高低电位与参考极性相反。</footer>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const colors = {
+        cyan: "#55e4ff",
+        amber: "#ffbd66",
+        coral: "#ff7f8b",
+        green: "#73f4ae",
+        text: "#f3f7ff",
+        muted: "#9dafc7",
+        wire: "rgba(201, 220, 242, 0.72)",
+        dim: "rgba(157, 175, 199, 0.34)",
+        grid: "rgba(157, 175, 199, 0.13)",
+        panel: "#07111f"
+      };
+
+      const stages = [
+        {
+          title: "刚接通：电流尚未建立",
+          description: "i(0⁺)=0，但 di/dt>0，所以 vR=0、vL=vC>0。此时电感承担全部电容电压。",
+          i: "0",
+          r: "0",
+          l: "> 0",
+          c: "> 0",
+          di: 1,
+          timeKey: "start"
+        },
+        {
+          title: "电流上升：电感左正右负",
+          description: "i>0 且 di/dt>0，因此 vR>0、vL>0。电容电压同时为电阻压降与电感压降提供能量。",
+          i: "> 0 ↑",
+          r: "> 0",
+          l: "> 0",
+          c: "> 0",
+          di: 1,
+          timeKey: "rising"
+        },
+        {
+          title: "电流最大：电感电压恰好为零",
+          description: "电流达到峰值时 di/dt=0，所以 vL=0；由 KVL 得 vC=vR。这里就是电感电压翻转的分界点。",
+          i: "最大值",
+          r: "> 0",
+          l: "0",
+          c: "> 0",
+          di: 0,
+          timeKey: "peak"
+        },
+        {
+          title: "电流下降：电感实际极性反转",
+          description: "i仍为正，但 di/dt<0，所以 vR>0、vL<0。固定参考定义不变，电感实际高电位变为右端。",
+          i: "> 0 ↓",
+          r: "> 0",
+          l: "< 0",
+          c: "> 0",
+          di: -1,
+          timeKey: "falling"
+        },
+        {
+          title: "稳态：所有储能与电压趋近于零",
+          description: "当 t→∞，i、vR、vL、vC 都趋近于零。趋近零之前，vR仍为左正右负，vL仍处于反向极性。",
+          i: "→ 0",
+          r: "→ 0",
+          l: "→ 0⁻",
+          c: "→ 0⁺",
+          di: -1,
+          timeKey: "end"
+        }
+      ];
+
+      const circuitCanvas = document.getElementById("circuitCanvas");
+      const waveCanvas = document.getElementById("waveCanvas");
+      const titleNode = document.getElementById("stageTitle");
+      const descriptionNode = document.getElementById("stageDescription");
+      const signNodes = {
+        i: document.getElementById("iSign"),
+        r: document.getElementById("rSign"),
+        l: document.getElementById("lSign"),
+        c: document.getElementById("cSign")
+      };
+      let selectedStage = 0;
+
+      const R = 100;
+      const L = 10e-3;
+      const C = 10e-6;
+      const V0 = 1;
+      const alpha = R / (2 * L);
+      const omega0 = 1 / Math.sqrt(L * C);
+      const rootOffset = Math.sqrt(alpha * alpha - omega0 * omega0);
+      const slowRoot = -alpha + rootOffset;
+      const fastRoot = -alpha - rootOffset;
+      const coefficientA = -fastRoot / (slowRoot - fastRoot);
+      const coefficientB = slowRoot / (slowRoot - fastRoot);
+      const peakTime = Math.log(fastRoot / slowRoot) / (slowRoot - fastRoot);
+      const endTime = 5 / Math.abs(slowRoot);
+      const stageTimes = {
+        start: 0,
+        rising: peakTime * 0.48,
+        peak: peakTime,
+        falling: peakTime + (endTime - peakTime) * 0.32,
+        end: endTime
+      };
+
+      function response(time) {
+        const expSlow = Math.exp(slowRoot * time);
+        const expFast = Math.exp(fastRoot * time);
+        const vC = V0 * (coefficientA * expSlow + coefficientB * expFast);
+        const dvC = V0 * (coefficientA * slowRoot * expSlow + coefficientB * fastRoot * expFast);
+        const current = -C * dvC;
+        const vR = R * current;
+        const vL = vC - vR;
+        return { current, vR, vL, vC };
+      }
+
+      const peakCurrent = response(peakTime).current;
+
+      function prepare(canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(1, Math.round(rect.width * ratio));
+        canvas.height = Math.max(1, Math.round(rect.height * ratio));
+        const context = canvas.getContext("2d");
+        context.setTransform(ratio, 0, 0, ratio, 0, 0);
+        return { context, width: rect.width, height: rect.height };
+      }
+
+      function drawArrow(context, x1, y1, x2, y2, color, opacity = 1) {
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+        const size = 8;
+        context.save();
+        context.globalAlpha = opacity;
+        context.strokeStyle = color;
+        context.fillStyle = color;
+        context.lineWidth = 2;
+        context.beginPath();
+        context.moveTo(x1, y1);
+        context.lineTo(x2, y2);
+        context.stroke();
+        context.beginPath();
+        context.moveTo(x2, y2);
+        context.lineTo(x2 - size * Math.cos(angle - Math.PI / 6), y2 - size * Math.sin(angle - Math.PI / 6));
+        context.lineTo(x2 - size * Math.cos(angle + Math.PI / 6), y2 - size * Math.sin(angle + Math.PI / 6));
+        context.closePath();
+        context.fill();
+        context.restore();
+      }
+
+      function drawResistor(context, startX, endX, y) {
+        const steps = 8;
+        const amplitude = 13;
+        context.beginPath();
+        context.moveTo(startX, y);
+        for (let index = 1; index < steps; index += 1) {
+          const x = startX + (endX - startX) * index / steps;
+          const offset = index % 2 === 0 ? -amplitude : amplitude;
+          context.lineTo(x, y + offset);
+        }
+        context.lineTo(endX, y);
+        context.stroke();
+      }
+
+      function drawInductor(context, startX, endX, y) {
+        const loops = 4;
+        const loopWidth = (endX - startX) / loops;
+        context.beginPath();
+        context.moveTo(startX, y);
+        for (let index = 0; index < loops; index += 1) {
+          const x = startX + index * loopWidth;
+          context.bezierCurveTo(
+            x + loopWidth * 0.16, y - 18,
+            x + loopWidth * 0.84, y - 18,
+            x + loopWidth, y
+          );
+        }
+        context.stroke();
+      }
+
+      function actualLabel(context, centerX, y, type, stateValue) {
+        let label = "实际：0 V";
+        let color = colors.dim;
+        if (stateValue === "> 0" || stateValue === "→ 0⁺") {
+          label = "实际：＋  −";
+          color = colors.green;
+        } else if (stateValue === "< 0" || stateValue === "→ 0⁻") {
+          label = "实际：−  ＋";
+          color = colors.coral;
+        }
+
+        context.save();
+        context.font = "600 12px ui-sans-serif, system-ui";
+        const width = context.measureText(label).width + 18;
+        context.fillStyle = "rgba(7, 17, 31, 0.88)";
+        context.strokeStyle = color;
+        context.lineWidth = 1;
+        context.beginPath();
+        context.roundRect(centerX - width / 2, y - 14, width, 28, 8);
+        context.fill();
+        context.stroke();
+        context.fillStyle = color;
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText(label, centerX, y);
+        context.restore();
+      }
+
+      function drawCircuit() {
+        const { context: ctx, width, height } = prepare(circuitCanvas);
+        ctx.clearRect(0, 0, width, height);
+        const state = stages[selectedStage];
+        const left = width * 0.07;
+        const right = width * 0.93;
+        const top = height * 0.38;
+        const bottom = height * 0.75;
+        const rStart = width * 0.20;
+        const rEnd = width * 0.37;
+        const lStart = width * 0.61;
+        const lEnd = width * 0.80;
+        const cLeft = width * 0.46;
+        const cRight = width * 0.54;
+        const arrowOpacity = selectedStage === 0 || selectedStage === 4 ? 0.38 : 1;
+
+        ctx.save();
+        ctx.strokeStyle = colors.wire;
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        ctx.beginPath();
+        ctx.moveTo(left, top);
+        ctx.lineTo(rStart, top);
+        ctx.moveTo(rEnd, top);
+        ctx.lineTo(lStart, top);
+        ctx.moveTo(lEnd, top);
+        ctx.lineTo(right, top);
+        ctx.lineTo(right, bottom);
+        ctx.lineTo(cRight, bottom);
+        ctx.moveTo(cLeft, bottom);
+        ctx.lineTo(left, bottom);
+        ctx.lineTo(left, top);
+        ctx.stroke();
+
+        drawResistor(ctx, rStart, rEnd, top);
+        drawInductor(ctx, lStart, lEnd, top);
+
+        ctx.beginPath();
+        ctx.moveTo(cLeft, bottom - 27);
+        ctx.lineTo(cLeft, bottom + 27);
+        ctx.moveTo(cRight, bottom - 27);
+        ctx.lineTo(cRight, bottom + 27);
+        ctx.stroke();
+
+        ctx.fillStyle = colors.muted;
+        ctx.font = "12px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("参考：＋  vR  −", (rStart + rEnd) / 2, top - 55);
+        ctx.fillText("参考：＋  vL  −", (lStart + lEnd) / 2, top - 55);
+        ctx.fillText("参考：＋  vC  −", (cLeft + cRight) / 2, bottom - 59);
+
+        ctx.fillStyle = colors.text;
+        ctx.font = "650 14px ui-sans-serif, system-ui";
+        ctx.fillText("R", (rStart + rEnd) / 2, top + 27);
+        ctx.fillText("L", (lStart + lEnd) / 2, top + 27);
+        ctx.fillText("C", (cLeft + cRight) / 2, bottom + 45);
+
+        const actualY = top + 65;
+        actualLabel(ctx, (rStart + rEnd) / 2, actualY, "R", state.r);
+        actualLabel(ctx, (lStart + lEnd) / 2, actualY, "L", state.l);
+        actualLabel(ctx, (cLeft + cRight) / 2, bottom + 84, "C", state.c);
+
+        drawArrow(ctx, width * 0.42, top - 23, width * 0.55, top - 23, colors.cyan, arrowOpacity);
+        drawArrow(ctx, width * 0.70, bottom + 22, width * 0.58, bottom + 22, colors.cyan, arrowOpacity);
+        ctx.fillStyle = colors.cyan;
+        ctx.globalAlpha = arrowOpacity;
+        ctx.font = "650 13px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(`i(t) ${state.i}`, width * 0.485, top - 43);
+        ctx.fillText("电容支路电流 ←", width * 0.65, bottom + 45);
+        ctx.globalAlpha = 1;
+
+        ctx.fillStyle = colors.amber;
+        ctx.font = "600 12px ui-sans-serif, system-ui";
+        ctx.textAlign = "left";
+        ctx.fillText("顺时针参考方向", left, height - 18);
+        ctx.restore();
+      }
+
+      function formatTime(time) {
+        if (time === 0) return "0";
+        return `${(time * 1e3).toFixed(2)} ms`;
+      }
+
+      function drawCurve(context, points, xFor, yFor, color, width = 2) {
+        context.save();
+        context.beginPath();
+        points.forEach((point, index) => {
+          const x = xFor(point.t);
+          const y = yFor(point.v);
+          if (index === 0) context.moveTo(x, y);
+          else context.lineTo(x, y);
+        });
+        context.strokeStyle = color;
+        context.lineWidth = width;
+        context.lineCap = "round";
+        context.lineJoin = "round";
+        context.stroke();
+        context.restore();
+      }
+
+      function drawWaveforms() {
+        const { context: ctx, width, height } = prepare(waveCanvas);
+        ctx.clearRect(0, 0, width, height);
+        const pad = { left: width < 520 ? 45 : 56, right: 18, top: 25, bottom: 42 };
+        const plotWidth = width - pad.left - pad.right;
+        const plotHeight = height - pad.top - pad.bottom;
+        const yMin = -0.42;
+        const yMax = 1.08;
+        const xFor = time => pad.left + time / endTime * plotWidth;
+        const yFor = value => pad.top + (yMax - value) / (yMax - yMin) * plotHeight;
+        const divisions = width < 500 ? 2 : 4;
+
+        ctx.save();
+        ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillStyle = colors.muted;
+        [-0.4, 0, 0.5, 1].forEach(tick => {
+          const y = yFor(tick);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y);
+          ctx.lineTo(width - pad.right, y);
+          ctx.strokeStyle = tick === 0 ? colors.dim : colors.grid;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.textAlign = "right";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(tick), pad.left - 8, y);
+        });
+
+        for (let index = 0; index <= divisions; index += 1) {
+          const time = endTime * index / divisions;
+          const x = xFor(time);
+          ctx.beginPath();
+          ctx.moveTo(x, pad.top);
+          ctx.lineTo(x, height - pad.bottom);
+          ctx.strokeStyle = colors.grid;
+          ctx.stroke();
+          ctx.textAlign = index === 0 ? "left" : index === divisions ? "right" : "center";
+          ctx.textBaseline = "top";
+          ctx.fillText(formatTime(time), x, height - pad.bottom + 11);
+        }
+
+        const samples = Array.from({ length: 650 }, (_, index) => {
+          const time = endTime * index / 649;
+          return { time, ...response(time) };
+        });
+        drawCurve(ctx, samples.map(item => ({ t: item.time, v: item.current / peakCurrent })), xFor, yFor, colors.cyan, 2.2);
+        drawCurve(ctx, samples.map(item => ({ t: item.time, v: item.vR / V0 })), xFor, yFor, colors.coral, 1.9);
+        drawCurve(ctx, samples.map(item => ({ t: item.time, v: item.vL / V0 })), xFor, yFor, colors.amber, 2.1);
+        drawCurve(ctx, samples.map(item => ({ t: item.time, v: item.vC / V0 })), xFor, yFor, colors.green, 2.1);
+
+        const markerTime = stageTimes[stages[selectedStage].timeKey];
+        const markerX = xFor(markerTime);
+        ctx.beginPath();
+        ctx.moveTo(markerX, pad.top);
+        ctx.lineTo(markerX, height - pad.bottom);
+        ctx.strokeStyle = "rgba(243, 247, 255, 0.50)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const markerState = response(markerTime);
+        const values = [
+          { value: markerState.current / peakCurrent, color: colors.cyan },
+          { value: markerState.vR / V0, color: colors.coral },
+          { value: markerState.vL / V0, color: colors.amber },
+          { value: markerState.vC / V0, color: colors.green }
+        ];
+        values.forEach(item => {
+          ctx.beginPath();
+          ctx.arc(markerX, yFor(item.value), 3.8, 0, Math.PI * 2);
+          ctx.fillStyle = colors.panel;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = item.color;
+          ctx.stroke();
+        });
+
+        ctx.fillStyle = colors.text;
+        ctx.font = "600 11px ui-sans-serif, system-ui";
+        ctx.textAlign = markerX > width * 0.74 ? "right" : "left";
+        ctx.textBaseline = "top";
+        ctx.fillText(`当前阶段 · t≈${formatTime(markerTime)}`, markerX + (markerX > width * 0.74 ? -7 : 7), pad.top + 5);
+        ctx.restore();
+      }
+
+      function updateStage(index) {
+        selectedStage = index;
+        const stage = stages[index];
+        titleNode.textContent = stage.title;
+        descriptionNode.textContent = stage.description;
+        signNodes.i.textContent = stage.i;
+        signNodes.r.textContent = stage.r;
+        signNodes.l.textContent = stage.l;
+        signNodes.c.textContent = stage.c;
+        document.querySelectorAll("[data-stage]").forEach(button => {
+          button.setAttribute("aria-pressed", String(Number(button.dataset.stage) === index));
+        });
+        drawCircuit();
+        drawWaveforms();
+      }
+
+      document.querySelectorAll("[data-stage]").forEach(button => {
+        button.addEventListener("click", () => updateStage(Number(button.dataset.stage)));
+      });
+
+      window.addEventListener("resize", () => {
+        drawCircuit();
+        drawWaveforms();
+      });
+
+      updateStage(0);
+    })();
+  </script>
+</body>
+</html>

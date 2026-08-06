@@ -95,6 +95,29 @@
       background: rgba(82, 227, 255, 0.10);
     }
 
+    .page-nav {
+      display: flex;
+      gap: 9px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+
+    .page-nav .page-link {
+      margin: 0;
+    }
+
+    .page-link.secondary {
+      border-color: rgba(255, 180, 93, 0.25);
+      color: var(--amber);
+      background: rgba(255, 180, 93, 0.06);
+    }
+
+    .page-link.secondary:hover {
+      border-color: rgba(255, 180, 93, 0.48);
+      background: rgba(255, 180, 93, 0.10);
+    }
+
     h1 {
       max-width: 760px;
       margin: 0;
@@ -492,7 +515,10 @@
 
 <body>
   <main>
-    <a class="page-link" href="./index.html">← 返回总入口</a>
+    <nav class="page-nav" aria-label="页面导航">
+      <a class="page-link" href="./index.html">← 返回总入口</a>
+      <a class="page-link secondary" href="./series-rlc-polarity.html">放电极性图解 →</a>
+    </nav>
     <div class="eyebrow">Circuit transient lab</div>
     <h1>串联 RLC<br>时域波形</h1>
     <p class="lead">

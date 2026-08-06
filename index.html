@@ -446,6 +446,60 @@
       font-size: 0.92rem;
     }
 
+    .concept-entry {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 14px;
+      align-items: center;
+      margin-top: 18px;
+      padding: 15px 17px;
+      border: 1px solid rgba(255, 189, 102, 0.20);
+      border-radius: 15px;
+      color: inherit;
+      background: rgba(255, 189, 102, 0.045);
+      text-decoration: none;
+      transition: border-color 160ms ease, background 160ms ease;
+    }
+
+    .concept-entry:hover {
+      border-color: rgba(255, 189, 102, 0.42);
+      background: rgba(255, 189, 102, 0.075);
+    }
+
+    .concept-entry > span {
+      padding: 6px 8px;
+      border: 1px solid rgba(255, 189, 102, 0.26);
+      border-radius: 8px;
+      color: var(--amber);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.65rem;
+    }
+
+    .concept-entry strong {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 0.8rem;
+      font-weight: 680;
+    }
+
+    .concept-entry small {
+      display: block;
+      color: var(--muted);
+      font-size: 0.7rem;
+      line-height: 1.45;
+    }
+
+    .concept-entry b {
+      color: var(--amber);
+      font-size: 1rem;
+      font-weight: 500;
+      transition: transform 160ms ease;
+    }
+
+    .concept-entry:hover b {
+      transform: translateX(3px);
+    }
+
     footer {
       display: flex;
       gap: 16px;
@@ -563,7 +617,7 @@
 
       <aside class="catalog-status" aria-label="实验数量">
         <span>Collection status</span>
-        <strong>02</strong>
+        <strong>03</strong>
         <p>个交互实验已上线<br>后续页面将继续收录在这里</p>
       </aside>
     </section>
@@ -613,6 +667,15 @@
           </div>
         </a>
       </div>
+
+      <a class="concept-entry" href="./series-rlc-polarity.html">
+        <span>图解 01</span>
+        <div>
+          <strong>串联 RLC 放电极性</strong>
+          <small>顺时针电流、固定参考极性与电感实际极性翻转</small>
+        </div>
+        <b>→</b>
+      </a>
 
       <div class="future-note">新的电路小网页会继续以实验卡片的形式加入这个总入口。</div>
     </section>
