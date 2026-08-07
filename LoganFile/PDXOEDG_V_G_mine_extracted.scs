@@ -1,0 +1,232 @@
+// Normalized transcription from four screenshots of generated input.scs.
+// Purpose: topology/value analysis and review.
+// Connectivity, visible W/L/multiplicity, crystal values, testbench values,
+// supplies and analysis settings are preserved.
+// Auto-generated layout fields (ad/as/pd/ps/sa/sb/sp*) are intentionally omitted.
+
+simulator lang=spectre
+global 0
+include "/ic/user/hesf/PDK/tsmc28hpcp/TN28CRSP025W1_1_0_2P2A/tsmcN28/../models/spectre/toplevel.scs" section=top_tt
+
+// -----------------------------------------------------------------------------
+// Crystal_32p768k
+// -----------------------------------------------------------------------------
+subckt Crystal_32p768k XO_I XO_O
+C0  (net8 net7)   capacitor c=20f
+C1  (XO_I XO_O)  capacitor c=1.2p
+L0  (XO_I net8)  inductor  l=1.18k ic=10n
+ESR (net7 XO_O)  resistor  r=70k
+ends Crystal_32p768k
+
+// -----------------------------------------------------------------------------
+// Core-domain inverter
+// -----------------------------------------------------------------------------
+subckt INV_nch_mac IN OUT VDD VSS
+parameters Ln Wn Mul_n Lp Wp Mul_p
+M_149 (OUT IN VSS VSS) nch_mac l=Ln w=Wn   multi=Mul_n nf=1
+M_148 (OUT IN VDD VDD) pch_mac l=Lp w=Wp*1 multi=Mul_p nf=1
+ends INV_nch_mac
+
+// -----------------------------------------------------------------------------
+// 1.8-V-domain inverter
+// -----------------------------------------------------------------------------
+subckt INV_nch_18_mac IN OUT VDD VSS
+parameters Lp Wp Mul_p Ln Wn Mul_n
+M_112 (OUT IN VDD VDD) pch_18_mac l=Lp w=Wp*1 multi=Mul_p nf=1
+M_139 (OUT IN VSS VSS) nch_18_mac l=Ln w=Wn   multi=Mul_n nf=1
+ends INV_nch_18_mac
+
+// -----------------------------------------------------------------------------
+// Level shifter
+// -----------------------------------------------------------------------------
+subckt LevelShifter IN INB OUT OUTB POC VDDPST VSS
+parameters Lpoc Wpoc Ln Wn Finger_n Mul_n Lp Wp Finger_p Mul_p
+M0    (OUTB POC  VSS    VSS)    nch_18_mac l=Lpoc w=Wpoc*1        multi=1     nf=1
+M_168 (OUT  IN   VSS    VSS)    nch_18_mac l=Ln   w=Wn*Finger_n   multi=Mul_n nf=Finger_n
+M_169 (OUTB INB  VSS    VSS)    nch_18_mac l=Ln   w=Wn*Finger_n   multi=Mul_n nf=Finger_n
+M_171 (OUT  OUTB VDDPST VDDPST) pch_18_mac l=Lp   w=Wp*Finger_p   multi=Mul_p nf=Finger_p
+M_172 (OUTB OUT  VDDPST VDDPST) pch_18_mac l=Lp   w=Wp*Finger_p   multi=Mul_p nf=Finger_p
+ends LevelShifter
+
+// -----------------------------------------------------------------------------
+// XOUT receiver / waveform shaper
+// -----------------------------------------------------------------------------
+subckt OSCcore CTRLP IN OUT VDDPST VSS
+M_111 (net_1702 IN     VDDPST   VDDPST) pch_18_mac l=440n w=18u   multi=1 nf=3
+M_76  (OUT      IN     net_1702 VDDPST) pch_18_mac l=440n w=18u   multi=1 nf=3
+M_77  (VSS      OUT    net_1702 VDDPST) pch_18_mac l=440n w=2.1u  multi=4 nf=1
+M_110 (IN       CTRLP  VDDPST   VDDPST) pch_18_mac l=1u   w=2u    multi=1 nf=1
+M_128 (IN       VDDPST VDDPST   VDDPST) pch_18_mac l=440n w=21u   multi=1 nf=4
+M_152 (OUT      IN     net_1739 VSS)    nch_18_mac l=550n w=5u    multi=1 nf=1
+M_151 (VDDPST   OUT    net_1739 VSS)    nch_18_mac l=550n w=1.15u multi=2 nf=1
+M_150 (net_1739 IN     VSS      VSS)    nch_18_mac l=550n w=5u    multi=1 nf=1
+M_153 (IN       VSS    VSS      VSS)    nch_18_mac l=550n w=21u   multi=1 nf=4
+ends OSCcore
+
+// -----------------------------------------------------------------------------
+// NAND
+// -----------------------------------------------------------------------------
+subckt NAND A B OUT VDD VSS
+parameters Ln Wn Mul_n Lp Wp Mul_p
+M1    (net7 B VSS  VSS) nch_mac l=Ln w=Wn   multi=Mul_n nf=1
+M_149 (OUT  A net7 VSS) nch_mac l=Ln w=Wn   multi=Mul_n nf=1
+M2    (OUT  B VDD  VDD) pch_mac l=Lp w=Wp*1 multi=Mul_p nf=1
+M_148 (OUT  A VDD  VDD) pch_mac l=Lp w=Wp*1 multi=Mul_p nf=1
+ends NAND
+
+// -----------------------------------------------------------------------------
+// Ground-gate stacked clamp
+// -----------------------------------------------------------------------------
+subckt XCLAMP CLAMP_GATE VSSPST XOUT
+parameters Ln=1u Wn=1u
+M_190 (net_1751 CLAMP_GATE VSSPST   VSSPST) nch_hia18_mac l=Ln w=Wn*1 multi=1 nf=1
+M_241 (XOUT     CLAMP_GATE net_1751 VSSPST) nch_hia18_mac l=Ln w=Wn*1 multi=1 nf=1
+ends XCLAMP
+
+// -----------------------------------------------------------------------------
+// Tristatable inverting driver
+// -----------------------------------------------------------------------------
+subckt PullUp DATA_HV PU_EN_B VDDPST XOUT
+parameters Lp=1u Wp=1u Lp2=1u Wp2=1u
+M_28 (net_1681 DATA_HV VDDPST   VDDPST) pch_18_mac l=Lp  w=Wp*1  multi=1 nf=1
+M_73 (XOUT     PU_EN_B net_1681 VDDPST) pch_18_mac l=Lp2 w=Wp2*1 multi=1 nf=1
+ends PullUp
+
+subckt PullDown DATA_HV PD_EN VSSPST XOUT
+parameters Ln=1u Wn=1u Ln2=1u Wn2=1u
+M_262 (XOUT     PD_EN   net_1772 VSSPST) nch_hia18_mac l=Ln  w=Wn*1  multi=1 nf=1
+M_219 (net_1772 DATA_HV VSSPST   VSSPST) nch_hia18_mac l=Ln2 w=Wn2*1 multi=1 nf=1
+ends PullDown
+
+subckt Driver_UNIT DATA_HV PD_EN PU_EN_B VDDPST VSSPST XOUT
+I6  (DATA_HV PU_EN_B VDDPST XOUT) PullUp   Lp=0.44u Wp=5.6u Lp2=0.44u Wp2=5.6u
+I5  (DATA_HV PU_EN_B VDDPST XOUT) PullUp   Lp=0.44u Wp=5.6u Lp2=0.44u Wp2=5.6u
+I4  (DATA_HV PU_EN_B VDDPST XOUT) PullUp   Lp=0.44u Wp=5.6u Lp2=0.44u Wp2=5.6u
+I3  (DATA_HV PU_EN_B VDDPST XOUT) PullUp   Lp=0.44u Wp=5.6u Lp2=0.44u Wp2=5.6u
+I23 (DATA_HV PU_EN_B VDDPST XOUT) PullUp   Lp=0.44u Wp=5.6u Lp2=0.44u Wp2=5.6u
+I1  (DATA_HV PD_EN   VSSPST XOUT) PullDown Ln=0.48u Wn=5.4u Ln2=0.48u Wn2=5.4u
+ends Driver_UNIT
+
+// -----------------------------------------------------------------------------
+// DUT
+// -----------------------------------------------------------------------------
+subckt PDXOEDG_V_G_mine DS0 DS1 E POC VDD VDDPST VSS VSSPST XC XIN XOUT
+D_0   (XIN VDDPST) pdio_18 area=1.74405e-11 pj=6.452e-05 m=(16)
+D_160 (VSSPST XIN) ndio_18 area=1.7248e-11 pj=6.382e-05 m=(16)
+
+M_108 (net_1719 net_1720 VDDPST net_1719) pch_18_mac l=270n w=3.5u multi=1 nf=1
+M_109 (net_1721 net_1720 VDDPST net_1721) pch_18_mac l=270n w=3.5u multi=1 nf=1
+
+X_141 (XIN  net_1654 net_1721) rpodwo_m lr=1.5u wr=1.5u multi=(1) m=1
+X_142 (XOUT net7     net_1719) rpodwo_m lr=1.5u wr=1.5u multi=(1) m=1
+X_161 (net_1742 VSSPST VSSPST) rnodwo_m lr=850n wr=400n multi=(1) m=1
+X_162 (net_1720 VSS VSS)       rnodwo_m lr=800n wr=400n multi=(1) m=1
+
+I11 (E        net_1734 VDD VSS) INV_nch_mac Ln=60n Wn=1u Mul_n=2 Lp=60n Wp=1u Mul_p=2
+I1  (net_1736 net_1735 VDD VSS) INV_nch_mac Ln=60n Wn=1u Mul_n=2 Lp=60n Wp=1u Mul_p=2
+I10 (net1 XC VDD VSS)           INV_nch_mac Ln=60n Wn=1u Mul_n=7 Lp=60n Wp=1u Mul_p=21
+I7  (net_1738 net_1737 VDD VSS) INV_nch_mac Ln=60n Wn=1u Mul_n=2 Lp=60n Wp=1u Mul_p=2
+I9  (net_1700 net1 VDD VSS)     INV_nch_18_mac Ln=550n Wn=3u Mul_n=1 Lp=440n Wp=3.5u Mul_p=4
+
+I16 (E        net_1734 net_1728 net_1732 POC VDDPST VSS) LevelShifter \
+    Lpoc=0.55u Wpoc=1u Ln=0.55u Wn=3.855u Finger_n=2 Mul_n=1 Lp=1.8u Wp=0.32u Finger_p=1 Mul_p=1
+I15 (net_1737 net_1738 net_1731 net_1725 POC VDDPST VSS) LevelShifter \
+    Lpoc=0.55u Wpoc=1u Ln=0.55u Wn=3.855u Finger_n=2 Mul_n=1 Lp=1.8u Wp=0.32u Finger_p=1 Mul_p=1
+I14 (net_1735 net_1736 net_1727 net_1729 POC VDDPST VSS) LevelShifter \
+    Lpoc=0.55u Wpoc=1u Ln=0.55u Wn=3.855u Finger_n=2 Mul_n=1 Lp=1.8u Wp=0.32u Finger_p=1 Mul_p=1
+
+I0 (net_1732 net_1703 VDDPST VSS) INV_nch_18_mac Ln=550n Wn=2u Mul_n=1 Lp=440n Wp=4u Mul_p=1
+I2 (net_1729 net_1724 VDDPST VSS) INV_nch_18_mac Ln=550n Wn=2u Mul_n=1 Lp=440n Wp=4u Mul_p=1
+I8 (net_1728 net_1722 VDDPST VSS) INV_nch_18_mac Ln=550n Wn=2u Mul_n=1 Lp=440n Wp=4u Mul_p=1
+I5 (net_1731 net_1730 VDDPST VSS) INV_nch_18_mac Ln=550n Wn=2u Mul_n=1 Lp=440n Wp=4u Mul_p=1
+I6 (net_1727 net_1726 VDDPST VSS) INV_nch_18_mac Ln=550n Wn=2u Mul_n=1 Lp=440n Wp=4u Mul_p=1
+I4 (net_1725 net_1699 VDDPST VSS) INV_nch_18_mac Ln=550n Wn=2u Mul_n=1 Lp=440n Wp=4u Mul_p=1
+
+I57 (net_1722 net7 net_1700 VDDPST VSS) OSCcore
+I12 (DS1 E net_1738 VDD VSS) NAND Ln=60n Wn=1u Mul_n=4 Lp=60n Wp=1u Mul_p=2
+I13 (DS0 E net_1736 VDD VSS) NAND Ln=60n Wn=1u Mul_n=4 Lp=60n Wp=1u Mul_p=2
+
+// 38 identical parallel clamp cells, indices 37 down to 0 in the source netlist.
+XCALMP\<37\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<36\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<35\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<34\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<33\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<32\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<31\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<30\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<29\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<28\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<27\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<26\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<25\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<24\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<23\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<22\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<21\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<20\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<19\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<18\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<17\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<16\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<15\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<14\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<13\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<12\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<11\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<10\> (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<9\>  (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<8\>  (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<7\>  (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<6\>  (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<5\>  (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<4\>  (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<3\>  (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<2\>  (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<1\>  (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+XCALMP\<0\>  (net_1742 VSSPST XOUT) XCLAMP Ln=0.48u Wn=5.4u
+
+I_DS1\<5\> (net_1654 net_1730 net_1699 VDDPST VSSPST XOUT) Driver_UNIT
+I_DS1\<4\> (net_1654 net_1730 net_1699 VDDPST VSSPST XOUT) Driver_UNIT
+I_DS1\<3\> (net_1654 net_1730 net_1699 VDDPST VSSPST XOUT) Driver_UNIT
+I_DS1\<2\> (net_1654 net_1726 net_1724 VDDPST VSSPST XOUT) Driver_UNIT
+I_DS1\<1\> (net_1654 net_1726 net_1724 VDDPST VSSPST XOUT) Driver_UNIT
+I_DS1\<0\> (net_1654 net_1726 net_1724 VDDPST VSSPST XOUT) Driver_UNIT
+I_BASE\<2\> (net_1654 net_1722 net_1703 VDDPST VSSPST XOUT) Driver_UNIT
+I_BASE\<1\> (net_1654 net_1722 net_1703 VDDPST VSSPST XOUT) Driver_UNIT
+I_BASE\<0\> (net_1654 net_1722 net_1703 VDDPST VSSPST XOUT) Driver_UNIT
+ends PDXOEDG_V_G_mine
+
+// -----------------------------------------------------------------------------
+// Testbench extracted from the final screenshot
+// -----------------------------------------------------------------------------
+I0 (XIN XOUT) Crystal_32p768k
+I1 (DS0 DS1 E POC VDD VDDPST 0 0 XC XIN net1) PDXOEDG_V_G_mine
+
+V6 (DS1    0) vsource dc=900m type=dc
+V5 (DS0    0) vsource dc=900m type=dc
+V4 (E      0) vsource dc=900m type=dc
+V3 (POC    0) vsource dc=0    type=dc
+V2 (VDDPST 0) vsource dc=1.8  type=dc
+V0 (VDD    0) vsource dc=900m type=dc
+
+C3 (XOUT 0) capacitor c=9p
+C1 (XC   0) capacitor c=1f
+C2 (XIN  0) capacitor c=9p
+R0 (XIN XOUT) resistor r=10M
+IPRB0 (net1 XOUT) iprobe
+
+simulatorOptions options psfversion="1.4.0" temp=27 tnom=27 scalem=1.0 \
+    scale=1.0 gmin=1e-12 rforce=1 maxnotes=5 maxwarns=5 digits=5 cols=80 \
+    pivrel=1e-3 sensfile="../psf/sens.output" checklimitdest=psf
+tran tran stop=10m write="spectre.ic" writefinal="spectre.fc" annotate=status
+finalTimeOP info what=oppoint where=rawfile
+dcOp dc write="spectre.dc" maxiters=150 maxsteps=10000 annotate=status
+dcOpInfo info what=oppoint where=rawfile
+modelParameter info what=models where=rawfile
+element info what=inst where=rawfile
+outputParameter info what=output where=rawfile
+designParamVals info what=parameters where=rawfile
+primitives info what=primitives where=rawfile
+subckts info what=subckts where=rawfile
+saveOptions options save=allpub
