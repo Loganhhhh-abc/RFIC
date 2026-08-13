@@ -308,6 +308,11 @@
       --card-accent-border: rgba(255, 189, 102, 0.42);
     }
 
+    .lab-card.frequency {
+      --card-accent: #a88bff;
+      --card-accent-border: rgba(168, 139, 255, 0.46);
+    }
+
     .preview {
       position: relative;
       height: 226px;
@@ -617,7 +622,7 @@
 
       <aside class="catalog-status" aria-label="实验数量">
         <span>Collection status</span>
-        <strong>03</strong>
+        <strong>04</strong>
         <p>个交互实验已上线<br>后续页面将继续收录在这里</p>
       </aside>
     </section>
@@ -662,6 +667,25 @@
               <span>3 regimes</span>
               <span>poles</span>
               <span>energy</span>
+            </div>
+            <span class="open-label">进入实验 <i>→</i></span>
+          </div>
+        </a>
+
+        <a class="lab-card frequency" href="./series-rlc-frequency-response.html">
+          <div class="preview">
+            <span class="preview-badge">FREQUENCY RESPONSE</span>
+            <canvas id="frequencyPreview" aria-label="串联 RLC 频率响应预览"></canvas>
+          </div>
+          <div class="card-body">
+            <span class="card-kicker">Experiment 03</span>
+            <h3>串联 RLC 频率响应</h3>
+            <p>调节 R、L、C，放大高 Q 谐振点，并读取阻抗、电流增益以及阻抗与电流的相位。</p>
+            <div class="card-meta" aria-hidden="true">
+              <span>|Z(f)|</span>
+              <span>R / L / C</span>
+              <span>Q / BW</span>
+              <span>phase</span>
             </div>
             <span class="open-label">进入实验 <i>→</i></span>
           </div>
@@ -836,9 +860,56 @@
         });
       }
 
+      function drawFrequency() {
+        const canvas = document.getElementById("frequencyPreview");
+        const { context, width, height } = prepare(canvas);
+        context.clearRect(0, 0, width, height);
+        grid(context, width, height, 25, 18);
+
+        const left = 18;
+        const right = width - 18;
+        const top = 28;
+        const bottom = height - 24;
+        const center = (left + right) / 2;
+        const points = Array.from({ length: 420 }, (_, index) => {
+          const ratio = index / 419;
+          const normalized = (ratio - 0.5) * 11;
+          const db = -10 * Math.log10(1 + normalized * normalized);
+          return {
+            x: left + ratio * (right - left),
+            y: top + (-db / 21) * (bottom - top)
+          };
+        });
+
+        context.beginPath();
+        context.moveTo(left, bottom);
+        context.lineTo(right, bottom);
+        context.strokeStyle = palette.axis;
+        context.stroke();
+        curve(context, points, "#a88bff", 2.3);
+
+        context.beginPath();
+        context.moveTo(center, top);
+        context.lineTo(center, bottom);
+        context.setLineDash([4, 5]);
+        context.strokeStyle = palette.coral;
+        context.lineWidth = 1.3;
+        context.stroke();
+        context.setLineDash([]);
+
+        context.beginPath();
+        context.arc(center, top, 4.5, 0, Math.PI * 2);
+        context.fillStyle = "#07111f";
+        context.fill();
+        context.lineWidth = 2;
+        context.strokeStyle = palette.cyan;
+        context.stroke();
+      }
+
       function drawAll() {
         drawSeries();
         drawParallel();
+        drawFrequency();
       }
 
       window.addEventListener("resize", drawAll);

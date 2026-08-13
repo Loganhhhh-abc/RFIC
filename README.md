@@ -6,6 +6,7 @@
 
 - `index.html`：所有交互实验的总入口
 - `series-rlc.html`：串联 RLC 零输入响应，可调 `R / L / C / V₀`
+- `series-rlc-frequency-response.html`：串联 RLC 频率响应，可调 `R / L / C`，支持宽频缩放、悬停读数、谐振峰和相位观察
 - `series-rlc-polarity.html`：串联 RLC 过阻尼放电的电流方向与元件实际极性图解
 - `parallel-rlc.html`：并联 RLC 欠阻尼、临界阻尼、过阻尼对比，可调 `L / C / I₀`
 

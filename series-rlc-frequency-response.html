@@ -1,0 +1,921 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="可交互的串联 RLC 幅频、相频与阻抗响应">
+  <title>串联 RLC 频率响应</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #06101d;
+      --panel: rgba(13, 28, 48, 0.78);
+      --panel-strong: #0d1c30;
+      --line: rgba(151, 180, 217, 0.18);
+      --line-strong: rgba(151, 180, 217, 0.34);
+      --text: #e8f2ff;
+      --muted: #91a8c5;
+      --cyan: #52e3ff;
+      --amber: #ffbd66;
+      --violet: #a88bff;
+      --green: #62e0a0;
+      --coral: #ff7f8b;
+      --grid: rgba(157, 175, 199, 0.12);
+      --shadow: 0 18px 55px rgba(0, 0, 0, 0.22);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 12% 0%, rgba(82, 227, 255, 0.10), transparent 34%),
+        radial-gradient(circle at 92% 22%, rgba(168, 139, 255, 0.11), transparent 34%),
+        var(--bg);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button, input { font: inherit; }
+
+    a { color: inherit; }
+
+    main {
+      width: min(1180px, calc(100% - 34px));
+      margin: 0 auto;
+      padding: 22px 0 48px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 50px;
+    }
+
+    .brand, .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-decoration: none;
+      text-transform: uppercase;
+    }
+
+    .brand-mark {
+      width: 11px;
+      height: 11px;
+      border: 2px solid var(--cyan);
+      border-radius: 50%;
+      box-shadow: 0 0 15px rgba(82, 227, 255, 0.65);
+    }
+
+    .back-link {
+      padding: 9px 13px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      transition: border-color 160ms ease, color 160ms ease;
+    }
+
+    .back-link:hover { color: var(--text); border-color: var(--line-strong); }
+    .back-link:focus-visible, button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 3px;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(290px, 0.75fr);
+      gap: 24px;
+      align-items: end;
+      margin-bottom: 28px;
+    }
+
+    .eyebrow {
+      margin-bottom: 12px;
+      color: var(--cyan);
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      max-width: 800px;
+      font-size: clamp(2.35rem, 6vw, 4.8rem);
+      font-weight: 720;
+      letter-spacing: -0.065em;
+      line-height: 0.95;
+    }
+
+    .lead {
+      max-width: 720px;
+      margin: 20px 0 0;
+      color: var(--muted);
+      font-size: clamp(0.94rem, 1.8vw, 1.08rem);
+      line-height: 1.8;
+    }
+
+    .circuit {
+      min-height: 165px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .circuit-label {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      color: var(--muted);
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .circuit svg { display: block; width: 100%; height: 88px; overflow: visible; }
+    .circuit text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+    .circuit .wire { fill: none; stroke: var(--text); stroke-width: 2.2; }
+    .circuit .r { fill: none; stroke: var(--amber); stroke-width: 3; }
+    .circuit .l { fill: none; stroke: var(--violet); stroke-width: 3; }
+    .circuit .c { fill: none; stroke: var(--cyan); stroke-width: 3; }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .metric {
+      min-width: 0;
+      padding: 15px 16px;
+      border-top: 1px solid var(--line-strong);
+      background: linear-gradient(180deg, rgba(148, 180, 220, 0.055), transparent);
+    }
+
+    .metric span {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--muted);
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .metric strong {
+      display: block;
+      overflow: hidden;
+      color: var(--text);
+      font-size: clamp(1.05rem, 2.2vw, 1.45rem);
+      font-variant-numeric: tabular-nums;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(260px, 0.29fr) minmax(0, 0.71fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .controls {
+      position: sticky;
+      top: 18px;
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .controls h2, .plot-head h2 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 720;
+      letter-spacing: -0.02em;
+    }
+
+    .controls-intro {
+      margin: 7px 0 21px;
+      color: var(--muted);
+      font-size: 0.8rem;
+      line-height: 1.55;
+    }
+
+    .field { margin-top: 20px; }
+
+    .field-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 9px;
+    }
+
+    .field-head label { color: var(--muted); font-size: 0.78rem; }
+    .field-head output { color: var(--text); font-size: 0.86rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .button-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 24px;
+    }
+
+    button {
+      min-height: 39px;
+      padding: 8px 11px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: var(--text);
+      background: rgba(148, 180, 220, 0.07);
+      cursor: pointer;
+      transition: border-color 150ms ease, background 150ms ease;
+    }
+
+    button:hover { border-color: var(--line-strong); background: rgba(148, 180, 220, 0.12); }
+
+    .controls button { touch-action: manipulation; }
+
+    .hint {
+      margin: 16px 0 0;
+      color: var(--muted);
+      font-size: 0.72rem;
+      line-height: 1.55;
+    }
+
+    .plots { min-width: 0; }
+
+    .plot-panel {
+      position: relative;
+      min-width: 0;
+      margin-bottom: 18px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .plot-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+
+    .plot-note { color: var(--muted); font-size: 0.72rem; text-align: right; }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px 17px;
+      margin-bottom: 10px;
+    }
+
+    .legend button {
+      display: inline-flex;
+      align-items: center;
+      min-height: auto;
+      padding: 2px 0;
+      border: 0;
+      border-radius: 0;
+      color: var(--muted);
+      background: transparent;
+      font-size: 0.73rem;
+    }
+
+    .legend button[aria-pressed="false"] { opacity: 0.42; }
+    .swatch { width: 20px; height: 3px; margin-right: 7px; border-radius: 2px; background: var(--swatch); }
+
+    .canvas-wrap {
+      position: relative;
+      min-height: 342px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background:
+        linear-gradient(rgba(148, 180, 220, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 180, 220, 0.035) 1px, transparent 1px),
+        rgba(4, 13, 25, 0.56);
+      background-size: 32px 32px;
+      touch-action: none;
+    }
+
+    .canvas-wrap.small { min-height: 300px; }
+    canvas { display: block; width: 100%; height: 100%; min-height: inherit; }
+
+    .subplots {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    .tooltip {
+      position: absolute;
+      z-index: 4;
+      display: none;
+      min-width: 178px;
+      padding: 10px 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      color: var(--text);
+      background: rgba(5, 16, 30, 0.95);
+      box-shadow: 0 13px 35px rgba(0, 0, 0, 0.34);
+      font-size: 0.72rem;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.65;
+      pointer-events: none;
+    }
+
+    .tooltip strong { color: var(--cyan); font-weight: 700; }
+
+    .reading {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 0.74rem;
+    }
+
+    .reading b { display: block; margin-top: 4px; color: var(--text); font-size: 0.84rem; font-variant-numeric: tabular-nums; }
+
+    footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 18px;
+      margin-top: 35px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.74rem;
+    }
+
+    @media (max-width: 900px) {
+      .workspace { grid-template-columns: 1fr; }
+      .controls { position: static; }
+      .controls-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+      .button-row { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    @media (max-width: 720px) {
+      .hero, .subplots { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: 1fr 1fr; }
+      .controls-grid { grid-template-columns: 1fr; gap: 0; }
+      .canvas-wrap { min-height: 310px; }
+      .canvas-wrap.small { min-height: 280px; }
+    }
+
+    @media (max-width: 460px) {
+      main { width: min(100% - 20px, 1180px); padding-top: 14px; }
+      .topbar { margin-bottom: 36px; }
+      .back-link span { display: none; }
+      .hero { gap: 18px; }
+      .circuit { padding: 14px; }
+      .metrics { gap: 7px; }
+      .metric { padding: 12px 10px; }
+      .controls, .plot-panel { padding: 14px; border-radius: 17px; }
+      .button-row { grid-template-columns: 1fr 1fr; }
+      .plot-head { align-items: flex-start; flex-direction: column; gap: 5px; }
+      .plot-note { text-align: left; }
+      .reading { grid-template-columns: 1fr; }
+      footer { flex-direction: column; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>RFIC Circuit Lab</span></div>
+      <a class="back-link" href="./index.html"><b aria-hidden="true">←</b><span>返回实验目录</span></a>
+    </header>
+
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Frequency-domain explorer</div>
+        <h1>串联 RLC<br>频率响应</h1>
+        <p class="lead">拖动 R、L、C，观察阻抗谷值、电流谐振峰和相位翻转。图中默认使用晶体动态支路参数 R = 70 kΩ、L = 1.18 kH、C = 20 fF。</p>
+      </div>
+
+      <aside class="circuit" aria-label="串联 RLC 电路">
+        <div class="circuit-label"><span>1 V AC drive</span><span>series branch</span></div>
+        <svg viewBox="0 0 360 90" role="img" aria-label="电阻、电感和电容串联">
+          <path class="wire" d="M14 47h40M119 47h23M226 47h25M278 47h66"/>
+          <circle cx="14" cy="47" r="4" fill="currentColor"/><circle cx="344" cy="47" r="4" fill="currentColor"/>
+          <path class="r" d="M54 47l10-17 14 34 14-34 14 34 13-17"/>
+          <path class="l" d="M142 47a14 14 0 0 1 28 0a14 14 0 0 1 28 0a14 14 0 0 1 28 0"/>
+          <path class="c" d="M251 26v42M264 26v42"/>
+          <text x="86" y="18" text-anchor="middle" id="circuitR">70 kΩ</text>
+          <text x="184" y="18" text-anchor="middle" id="circuitL">1.18 kH</text>
+          <text x="258" y="18" text-anchor="middle" id="circuitC">20 fF</text>
+          <text x="14" y="75" text-anchor="middle">Vin</text><text x="344" y="75" text-anchor="middle">return</text>
+        </svg>
+      </aside>
+    </section>
+
+    <section class="metrics" aria-label="关键计算结果">
+      <div class="metric"><span>串联谐振 f₀</span><strong id="metricF0">—</strong></div>
+      <div class="metric"><span>品质因数 Q</span><strong id="metricQ">—</strong></div>
+      <div class="metric"><span>−3 dB 带宽</span><strong id="metricBw">—</strong></div>
+      <div class="metric"><span>谐振阻抗</span><strong id="metricZ">—</strong></div>
+    </section>
+
+    <section class="workspace">
+      <aside class="controls" aria-label="元件参数">
+        <h2>元件参数</h2>
+        <p class="controls-intro">参数改变后，全部曲线和标记会即时重新计算。</p>
+        <div class="controls-grid">
+          <div class="field">
+            <div class="field-head"><label for="rRange">电阻 R</label><output id="rOut" for="rRange">70 kΩ</output></div>
+            <input id="rRange" type="range" min="1" max="300" step="1" value="70">
+          </div>
+          <div class="field">
+            <div class="field-head"><label for="lRange">电感 L</label><output id="lOut" for="lRange">1.18 kH</output></div>
+            <input id="lRange" type="range" min="0.10" max="3" step="0.01" value="1.18">
+          </div>
+          <div class="field">
+            <div class="field-head"><label for="cRange">电容 C</label><output id="cOut" for="cRange">20 fF</output></div>
+            <input id="cRange" type="range" min="1" max="100" step="1" value="20">
+          </div>
+        </div>
+        <div class="button-row">
+          <button type="button" id="zoomRes">聚焦谐振</button>
+          <button type="button" id="resetView">恢复宽频</button>
+          <button type="button" id="lowerQ">R × 2</button>
+          <button type="button" id="defaults">默认参数</button>
+        </div>
+        <p class="hint">宽频图支持滚轮缩放、拖动平移和双击复位；移动指针可读取任意频点。</p>
+      </aside>
+
+      <div class="plots">
+        <article class="plot-panel">
+          <header class="plot-head"><h2>阻抗幅值</h2><span class="plot-note">纵横轴均为对数坐标</span></header>
+          <div class="legend" aria-label="曲线显示开关">
+            <button type="button" data-series="z" aria-pressed="true"><span class="swatch" style="--swatch:var(--amber)"></span>|Z|</button>
+            <button type="button" data-series="xc" aria-pressed="true"><span class="swatch" style="--swatch:var(--cyan)"></span>|XC|</button>
+            <button type="button" data-series="xl" aria-pressed="true"><span class="swatch" style="--swatch:var(--violet)"></span>XL</button>
+            <button type="button" data-series="r" aria-pressed="true"><span class="swatch" style="--swatch:var(--green)"></span>R</button>
+          </div>
+          <div class="canvas-wrap" id="overviewWrap">
+            <canvas id="overview" aria-label="串联 RLC 阻抗幅值随频率变化"></canvas>
+            <div class="tooltip" id="overviewTip" role="tooltip"></div>
+          </div>
+          <div class="reading">
+            <span>低频<b>电容主导，∠Z &lt; 0°</b></span>
+            <span>f = f₀<b>XL = |XC|，Z = R</b></span>
+            <span>高频<b>电感主导，∠Z &gt; 0°</b></span>
+          </div>
+        </article>
+
+        <div class="subplots">
+          <article class="plot-panel">
+            <header class="plot-head"><h2>电流 / 电阻电压</h2><span class="plot-note">20log₁₀|VR / Vin|</span></header>
+            <div class="canvas-wrap small" id="gainWrap">
+              <canvas id="gain" aria-label="串联 RLC 归一化电流增益"></canvas>
+              <div class="tooltip" id="gainTip" role="tooltip"></div>
+            </div>
+          </article>
+          <article class="plot-panel">
+            <header class="plot-head"><h2>相位</h2><span class="plot-note">∠I = −∠Z</span></header>
+            <div class="canvas-wrap small" id="phaseWrap">
+              <canvas id="phase" aria-label="串联 RLC 阻抗和电流相位"></canvas>
+              <div class="tooltip" id="phaseTip" role="tooltip"></div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <footer><span>Series RLC · Frequency response · 1 V small-signal drive</span><a href="https://github.com/Loganhhhh-abc/RFIC" target="_blank" rel="noreferrer">GitHub / Loganhhhh-abc / RFIC</a></footer>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const $ = id => document.getElementById(id);
+      const state = {
+        R: 70e3,
+        L: 1.18e3,
+        C: 20e-15,
+        viewMin: 1e3,
+        viewMax: 1e6,
+        visible: { z: true, xc: true, xl: true, r: true },
+        dragging: false,
+        dragX: 0,
+        dragMin: 0,
+        dragMax: 0
+      };
+
+      const palette = {
+        text: "#e8f2ff",
+        muted: "#91a8c5",
+        grid: "rgba(157,175,199,0.16)",
+        axis: "rgba(190,211,237,0.38)",
+        cyan: "#52e3ff",
+        amber: "#ffbd66",
+        violet: "#a88bff",
+        green: "#62e0a0",
+        coral: "#ff7f8b",
+        bg: "rgba(4,13,25,0.94)"
+      };
+
+      const canvases = {
+        overview: $("overview"),
+        gain: $("gain"),
+        phase: $("phase")
+      };
+
+      function resonance() {
+        const omega0 = 1 / Math.sqrt(state.L * state.C);
+        const f0 = omega0 / (2 * Math.PI);
+        const q = omega0 * state.L / state.R;
+        const root = Math.sqrt(state.R * state.R + 4 * state.L / state.C);
+        const f1 = (-state.R + root) / (4 * Math.PI * state.L);
+        const f2 = (state.R + root) / (4 * Math.PI * state.L);
+        return { omega0, f0, q, f1, f2, bw: f2 - f1 };
+      }
+
+      function values(f) {
+        const omega = 2 * Math.PI * f;
+        const xl = omega * state.L;
+        const xc = 1 / (omega * state.C);
+        const x = xl - xc;
+        const z = Math.hypot(state.R, x);
+        const phaseZ = Math.atan2(x, state.R) * 180 / Math.PI;
+        return { xl, xc, x, z, phaseZ, phaseI: -phaseZ, gain: state.R / z };
+      }
+
+      function prepare(canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        const width = Math.max(1, rect.width);
+        const height = Math.max(1, rect.height);
+        canvas.width = Math.round(width * ratio);
+        canvas.height = Math.round(height * ratio);
+        const context = canvas.getContext("2d");
+        context.setTransform(ratio, 0, 0, ratio, 0, 0);
+        context.clearRect(0, 0, width, height);
+        return { context, width, height };
+      }
+
+      function formatNumber(value, digits = 3) {
+        return new Intl.NumberFormat("zh-CN", { maximumSignificantDigits: digits }).format(value);
+      }
+
+      function formatHz(value) {
+        if (value >= 1e6) return `${formatNumber(value / 1e6, 4)} MHz`;
+        if (value >= 1e3) return `${formatNumber(value / 1e3, 5)} kHz`;
+        return `${formatNumber(value, 5)} Hz`;
+      }
+
+      function formatOhm(value) {
+        if (value >= 1e9) return `${formatNumber(value / 1e9, 4)} GΩ`;
+        if (value >= 1e6) return `${formatNumber(value / 1e6, 4)} MΩ`;
+        if (value >= 1e3) return `${formatNumber(value / 1e3, 4)} kΩ`;
+        return `${formatNumber(value, 4)} Ω`;
+      }
+
+      function logTicks(min, max) {
+        const ticks = [];
+        const a = Math.floor(Math.log10(min));
+        const b = Math.ceil(Math.log10(max));
+        for (let exponent = a; exponent <= b; exponent++) {
+          [1, 2, 5].forEach(multiplier => {
+            const value = multiplier * 10 ** exponent;
+            if (value >= min && value <= max) ticks.push(value);
+          });
+        }
+        return ticks;
+      }
+
+      function niceLogBounds(values) {
+        const min = Math.min(...values.filter(Number.isFinite));
+        const max = Math.max(...values.filter(Number.isFinite));
+        return [10 ** Math.floor(Math.log10(min)), 10 ** Math.ceil(Math.log10(max))];
+      }
+
+      function axisText(context) {
+        context.fillStyle = palette.muted;
+        context.font = "11px Inter, system-ui, sans-serif";
+      }
+
+      function line(context, points, color, width = 2.2, dash = []) {
+        if (!points.length) return;
+        context.save();
+        context.beginPath();
+        points.forEach((point, index) => index ? context.lineTo(point.x, point.y) : context.moveTo(point.x, point.y));
+        context.strokeStyle = color;
+        context.lineWidth = width;
+        context.lineJoin = "round";
+        context.lineCap = "round";
+        context.setLineDash(dash);
+        context.stroke();
+        context.restore();
+      }
+
+      function drawOverview(hoverF = null) {
+        const { context, width, height } = prepare(canvases.overview);
+        const pad = { left: width < 460 ? 58 : 68, right: 18, top: 20, bottom: 44 };
+        const w = width - pad.left - pad.right;
+        const h = height - pad.top - pad.bottom;
+        const x = f => pad.left + (Math.log10(f) - Math.log10(state.viewMin)) / (Math.log10(state.viewMax) - Math.log10(state.viewMin)) * w;
+
+        const sampleF = [];
+        const count = Math.max(600, Math.round(width * 1.6));
+        for (let i = 0; i < count; i++) sampleF.push(10 ** (Math.log10(state.viewMin) + i / (count - 1) * Math.log10(state.viewMax / state.viewMin)));
+        const { f0 } = resonance();
+        if (f0 >= state.viewMin && f0 <= state.viewMax) sampleF.push(f0);
+        sampleF.sort((a, b) => a - b);
+        const data = sampleF.map(f => ({ f, ...values(f) }));
+        const allY = data.flatMap(d => [d.z, d.xc, d.xl, state.R]);
+        const [yMin, yMax] = niceLogBounds(allY);
+        const y = value => pad.top + h - (Math.log10(value) - Math.log10(yMin)) / (Math.log10(yMax) - Math.log10(yMin)) * h;
+
+        context.save();
+        context.beginPath();
+        context.rect(pad.left, pad.top, w, h);
+        context.clip();
+        logTicks(state.viewMin, state.viewMax).forEach(value => {
+          const xx = x(value);
+          context.beginPath(); context.moveTo(xx, pad.top); context.lineTo(xx, pad.top + h);
+          context.strokeStyle = palette.grid; context.lineWidth = 1; context.stroke();
+        });
+        logTicks(yMin, yMax).forEach(value => {
+          const yy = y(value);
+          context.beginPath(); context.moveTo(pad.left, yy); context.lineTo(pad.left + w, yy);
+          context.strokeStyle = palette.grid; context.lineWidth = 1; context.stroke();
+        });
+        if (state.visible.xc) line(context, data.map(d => ({ x: x(d.f), y: y(d.xc) })), palette.cyan, 1.8);
+        if (state.visible.xl) line(context, data.map(d => ({ x: x(d.f), y: y(d.xl) })), palette.violet, 1.8);
+        if (state.visible.r) line(context, [{ x: pad.left, y: y(state.R) }, { x: pad.left + w, y: y(state.R) }], palette.green, 1.7, [7, 6]);
+        if (state.visible.z) line(context, data.map(d => ({ x: x(d.f), y: y(d.z) })), palette.amber, 3);
+
+        if (f0 >= state.viewMin && f0 <= state.viewMax) {
+          const xx = x(f0);
+          context.beginPath(); context.moveTo(xx, pad.top); context.lineTo(xx, pad.top + h);
+          context.setLineDash([4, 5]); context.strokeStyle = palette.coral; context.lineWidth = 1.4; context.stroke();
+          context.setLineDash([]); context.fillStyle = palette.coral; context.font = "700 11px Inter, system-ui";
+          context.fillText("f₀", Math.min(xx + 6, pad.left + w - 16), pad.top + 14);
+        }
+
+        if (hoverF && hoverF >= state.viewMin && hoverF <= state.viewMax) {
+          const xx = x(hoverF);
+          context.beginPath(); context.moveTo(xx, pad.top); context.lineTo(xx, pad.top + h);
+          context.strokeStyle = palette.text; context.globalAlpha = 0.56; context.lineWidth = 1; context.stroke();
+        }
+        context.restore();
+
+        axisText(context);
+        logTicks(state.viewMin, state.viewMax).filter((_, index, array) => array.length <= 8 || index % 2 === 0).forEach(value => {
+          const xx = x(value); context.textAlign = "center"; context.fillText(formatHz(value).replace("Hz", ""), xx, height - 21);
+        });
+        logTicks(yMin, yMax).filter(value => Math.abs(Math.log10(value) - Math.round(Math.log10(value))) < 1e-8).forEach(value => {
+          context.textAlign = "right"; context.fillText(formatOhm(value), pad.left - 9, y(value) + 4);
+        });
+        context.textAlign = "center"; context.fillText("frequency", pad.left + w / 2, height - 5);
+        context.save(); context.translate(13, pad.top + h / 2); context.rotate(-Math.PI / 2); context.fillText("impedance magnitude", 0, 0); context.restore();
+        context.strokeStyle = palette.axis; context.strokeRect(pad.left, pad.top, w, h);
+
+        canvases.overview._chart = { pad, w, h, x, y, yMin, yMax };
+      }
+
+      function drawGain(hoverF = null) {
+        const { context, width, height } = prepare(canvases.gain);
+        const pad = { left: 53, right: 16, top: 18, bottom: 42 };
+        const w = width - pad.left - pad.right;
+        const h = height - pad.top - pad.bottom;
+        const info = resonance();
+        const span = Math.max(info.bw * 5.5, info.f0 * 2e-5);
+        const minF = Math.max(1e-12, info.f0 - span);
+        const maxF = info.f0 + span;
+        const x = f => pad.left + (f - minF) / (maxF - minF) * w;
+        const y = db => pad.top + h - (db + 24) / 25 * h;
+        const data = Array.from({ length: 900 }, (_, i) => {
+          const f = minF + i / 899 * (maxF - minF);
+          return { f, db: 20 * Math.log10(values(f).gain) };
+        });
+        data.push({ f: info.f0, db: 0 }); data.sort((a, b) => a.f - b.f);
+
+        [-24, -18, -12, -6, 0].forEach(db => {
+          const yy = y(db); context.beginPath(); context.moveTo(pad.left, yy); context.lineTo(pad.left + w, yy);
+          context.strokeStyle = palette.grid; context.stroke(); axisText(context); context.textAlign = "right"; context.fillText(`${db} dB`, pad.left - 7, yy + 4);
+        });
+        [-1, -0.5, 0, 0.5, 1].forEach(ratio => {
+          const f = info.f0 + ratio * span; const xx = x(f);
+          context.beginPath(); context.moveTo(xx, pad.top); context.lineTo(xx, pad.top + h); context.strokeStyle = palette.grid; context.stroke();
+          axisText(context); context.textAlign = "center"; context.fillText(formatHz(f), xx, height - 21);
+        });
+        line(context, data.map(d => ({ x: x(d.f), y: y(Math.max(-24, d.db)) })), palette.cyan, 2.7);
+        const y3 = y(-3.0103);
+        line(context, [{ x: pad.left, y: y3 }, { x: pad.left + w, y: y3 }], palette.green, 1.5, [6, 5]);
+        [info.f1, info.f0, info.f2].forEach((f, index) => line(context, [{ x: x(f), y: pad.top }, { x: x(f), y: pad.top + h }], index === 1 ? palette.coral : palette.green, 1.2, [4, 5]));
+        if (hoverF && hoverF >= minF && hoverF <= maxF) line(context, [{ x: x(hoverF), y: pad.top }, { x: x(hoverF), y: pad.top + h }], palette.text, 1);
+        context.strokeStyle = palette.axis; context.strokeRect(pad.left, pad.top, w, h);
+        axisText(context); context.textAlign = "center"; context.fillText("frequency around resonance", pad.left + w / 2, height - 5);
+        canvases.gain._chart = { pad, w, h, x, minF, maxF };
+      }
+
+      function drawPhase(hoverF = null) {
+        const { context, width, height } = prepare(canvases.phase);
+        const pad = { left: 50, right: 16, top: 18, bottom: 42 };
+        const w = width - pad.left - pad.right;
+        const h = height - pad.top - pad.bottom;
+        const info = resonance();
+        const span = Math.max(info.bw * 5.5, info.f0 * 2e-5);
+        const minF = Math.max(1e-12, info.f0 - span);
+        const maxF = info.f0 + span;
+        const x = f => pad.left + (f - minF) / (maxF - minF) * w;
+        const y = deg => pad.top + h - (deg + 90) / 180 * h;
+        const data = Array.from({ length: 900 }, (_, i) => {
+          const f = minF + i / 899 * (maxF - minF); return { f, ...values(f) };
+        });
+        data.push({ f: info.f0, ...values(info.f0) }); data.sort((a, b) => a.f - b.f);
+        [-90, -45, 0, 45, 90].forEach(deg => {
+          const yy = y(deg); context.beginPath(); context.moveTo(pad.left, yy); context.lineTo(pad.left + w, yy);
+          context.strokeStyle = palette.grid; context.stroke(); axisText(context); context.textAlign = "right"; context.fillText(`${deg > 0 ? "+" : ""}${deg}°`, pad.left - 7, yy + 4);
+        });
+        [-1, -0.5, 0, 0.5, 1].forEach(ratio => {
+          const f = info.f0 + ratio * span; const xx = x(f);
+          context.beginPath(); context.moveTo(xx, pad.top); context.lineTo(xx, pad.top + h); context.strokeStyle = palette.grid; context.stroke();
+          axisText(context); context.textAlign = "center"; context.fillText(formatHz(f), xx, height - 21);
+        });
+        line(context, data.map(d => ({ x: x(d.f), y: y(d.phaseZ) })), palette.amber, 2.5);
+        line(context, data.map(d => ({ x: x(d.f), y: y(d.phaseI) })), palette.cyan, 2.5);
+        line(context, [{ x: x(info.f0), y: pad.top }, { x: x(info.f0), y: pad.top + h }], palette.coral, 1.2, [4, 5]);
+        if (hoverF && hoverF >= minF && hoverF <= maxF) line(context, [{ x: x(hoverF), y: pad.top }, { x: x(hoverF), y: pad.top + h }], palette.text, 1);
+        context.fillStyle = palette.amber; context.fillRect(pad.left + 10, pad.top + 10, 20, 3); axisText(context); context.textAlign = "left"; context.fillText("∠Z", pad.left + 36, pad.top + 15);
+        context.fillStyle = palette.cyan; context.fillRect(pad.left + 82, pad.top + 10, 20, 3); axisText(context); context.fillText("∠I", pad.left + 108, pad.top + 15);
+        context.strokeStyle = palette.axis; context.strokeRect(pad.left, pad.top, w, h);
+        axisText(context); context.textAlign = "center"; context.fillText("frequency around resonance", pad.left + w / 2, height - 5);
+        canvases.phase._chart = { pad, w, h, x, minF, maxF };
+      }
+
+      function drawAll() { drawOverview(); drawGain(); drawPhase(); }
+
+      function updateMetrics() {
+        const info = resonance();
+        $("metricF0").textContent = formatHz(info.f0);
+        $("metricQ").textContent = formatNumber(info.q, 5);
+        $("metricBw").textContent = formatHz(info.bw);
+        $("metricZ").textContent = formatOhm(state.R);
+        $("rOut").textContent = formatOhm(state.R);
+        $("lOut").textContent = `${formatNumber(state.L / 1e3, 4)} kH`;
+        $("cOut").textContent = `${formatNumber(state.C / 1e-15, 4)} fF`;
+        $("circuitR").textContent = formatOhm(state.R);
+        $("circuitL").textContent = `${formatNumber(state.L / 1e3, 4)} kH`;
+        $("circuitC").textContent = `${formatNumber(state.C / 1e-15, 4)} fF`;
+      }
+
+      function defaultView() {
+        const { f0 } = resonance();
+        state.viewMin = 10 ** Math.floor(Math.log10(f0) - 1.5);
+        state.viewMax = 10 ** Math.ceil(Math.log10(f0) + 1.5);
+      }
+
+      function focusResonance() {
+        const info = resonance();
+        const span = Math.max(info.bw * 18, info.f0 * 0.0015);
+        state.viewMin = Math.max(1e-12, info.f0 - span);
+        state.viewMax = info.f0 + span;
+        drawOverview();
+      }
+
+      function updateFromControls(reset = true) {
+        state.R = Number($("rRange").value) * 1e3;
+        state.L = Number($("lRange").value) * 1e3;
+        state.C = Number($("cRange").value) * 1e-15;
+        if (reset) defaultView();
+        updateMetrics();
+        drawAll();
+      }
+
+      function showTip(tip, wrap, event, html) {
+        tip.innerHTML = html;
+        tip.style.display = "block";
+        const bounds = wrap.getBoundingClientRect();
+        const left = Math.min(event.clientX - bounds.left + 14, bounds.width - tip.offsetWidth - 8);
+        const top = Math.max(8, Math.min(event.clientY - bounds.top - tip.offsetHeight - 12, bounds.height - tip.offsetHeight - 8));
+        tip.style.left = `${Math.max(8, left)}px`;
+        tip.style.top = `${top}px`;
+      }
+
+      function hideTip(tip) { tip.style.display = "none"; }
+
+      $("overviewWrap").addEventListener("pointermove", event => {
+        const chart = canvases.overview._chart;
+        if (!chart) return;
+        const rect = canvases.overview.getBoundingClientRect();
+        const px = Math.min(chart.pad.left + chart.w, Math.max(chart.pad.left, event.clientX - rect.left));
+        const ratio = (px - chart.pad.left) / chart.w;
+        const f = 10 ** (Math.log10(state.viewMin) + ratio * Math.log10(state.viewMax / state.viewMin));
+        const v = values(f);
+        drawOverview(f);
+        showTip($("overviewTip"), $("overviewWrap"), event,
+          `<strong>${formatHz(f)}</strong><br>|Z| = ${formatOhm(v.z)}<br>∠Z = ${formatNumber(v.phaseZ, 4)}°<br>XL = ${formatOhm(v.xl)}<br>|XC| = ${formatOhm(v.xc)}`);
+
+        if (state.dragging) {
+          const delta = event.clientX - state.dragX;
+          const decades = Math.log10(state.dragMax / state.dragMin);
+          const shift = -delta / chart.w * decades;
+          state.viewMin = state.dragMin * 10 ** shift;
+          state.viewMax = state.dragMax * 10 ** shift;
+          drawOverview();
+        }
+      });
+
+      $("overviewWrap").addEventListener("pointerleave", () => { state.dragging = false; hideTip($("overviewTip")); drawOverview(); });
+      $("overviewWrap").addEventListener("pointerdown", event => {
+        state.dragging = true; state.dragX = event.clientX; state.dragMin = state.viewMin; state.dragMax = state.viewMax;
+        $("overviewWrap").setPointerCapture(event.pointerId);
+      });
+      $("overviewWrap").addEventListener("pointerup", event => { state.dragging = false; $("overviewWrap").releasePointerCapture(event.pointerId); });
+      $("overviewWrap").addEventListener("dblclick", () => { defaultView(); drawOverview(); });
+      $("overviewWrap").addEventListener("wheel", event => {
+        event.preventDefault();
+        const chart = canvases.overview._chart;
+        const rect = canvases.overview.getBoundingClientRect();
+        const px = Math.min(chart.pad.left + chart.w, Math.max(chart.pad.left, event.clientX - rect.left));
+        const ratio = (px - chart.pad.left) / chart.w;
+        const logMin = Math.log10(state.viewMin), logMax = Math.log10(state.viewMax);
+        const center = logMin + ratio * (logMax - logMin);
+        const factor = Math.exp(Math.max(-0.65, Math.min(0.65, event.deltaY * 0.0014)));
+        const newSpan = Math.max(0.0008, Math.min(8, (logMax - logMin) * factor));
+        state.viewMin = 10 ** (center - ratio * newSpan);
+        state.viewMax = 10 ** (center + (1 - ratio) * newSpan);
+        drawOverview();
+      }, { passive: false });
+
+      function bindHover(canvas, wrap, tip, kind) {
+        wrap.addEventListener("pointermove", event => {
+          const chart = canvas._chart;
+          if (!chart) return;
+          const rect = canvas.getBoundingClientRect();
+          const px = Math.min(chart.pad.left + chart.w, Math.max(chart.pad.left, event.clientX - rect.left));
+          const f = chart.minF + (px - chart.pad.left) / chart.w * (chart.maxF - chart.minF);
+          const v = values(f);
+          if (kind === "gain") {
+            drawGain(f);
+            showTip(tip, wrap, event, `<strong>${formatHz(f)}</strong><br>Δf = ${formatNumber(f - resonance().f0, 5)} Hz<br>|VR/Vin| = ${formatNumber(v.gain, 5)}<br>增益 = ${formatNumber(20 * Math.log10(v.gain), 5)} dB`);
+          } else {
+            drawPhase(f);
+            showTip(tip, wrap, event, `<strong>${formatHz(f)}</strong><br>∠Z = ${formatNumber(v.phaseZ, 5)}°<br>∠I = ${formatNumber(v.phaseI, 5)}°<br>${v.x < 0 ? "电容性" : v.x > 0 ? "电感性" : "纯电阻性"}`);
+          }
+        });
+        wrap.addEventListener("pointerleave", () => { hideTip(tip); kind === "gain" ? drawGain() : drawPhase(); });
+      }
+
+      bindHover(canvases.gain, $("gainWrap"), $("gainTip"), "gain");
+      bindHover(canvases.phase, $("phaseWrap"), $("phaseTip"), "phase");
+
+      ["rRange", "lRange", "cRange"].forEach(id => $(id).addEventListener("input", () => updateFromControls(true)));
+      $("zoomRes").addEventListener("click", focusResonance);
+      $("resetView").addEventListener("click", () => { defaultView(); drawOverview(); });
+      $("lowerQ").addEventListener("click", () => { $("rRange").value = Math.min(300, Number($("rRange").value) * 2); updateFromControls(true); });
+      $("defaults").addEventListener("click", () => { $("rRange").value = 70; $("lRange").value = 1.18; $("cRange").value = 20; updateFromControls(true); });
+      document.querySelectorAll("[data-series]").forEach(button => button.addEventListener("click", () => {
+        const key = button.dataset.series;
+        state.visible[key] = !state.visible[key];
+        button.setAttribute("aria-pressed", String(state.visible[key]));
+        drawOverview();
+      }));
+
+      let resizeFrame = 0;
+      window.addEventListener("resize", () => {
+        cancelAnimationFrame(resizeFrame);
+        resizeFrame = requestAnimationFrame(drawAll);
+      });
+
+      defaultView();
+      updateMetrics();
+      drawAll();
+    })();
+  </script>
+</body>
+</html>
