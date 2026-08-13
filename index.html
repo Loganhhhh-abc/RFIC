@@ -313,6 +313,11 @@
       --card-accent-border: rgba(168, 139, 255, 0.46);
     }
 
+    .lab-card.bvd {
+      --card-accent: #62e0a0;
+      --card-accent-border: rgba(98, 224, 160, 0.46);
+    }
+
     .preview {
       position: relative;
       height: 226px;
@@ -622,7 +627,7 @@
 
       <aside class="catalog-status" aria-label="实验数量">
         <span>Collection status</span>
-        <strong>04</strong>
+        <strong>05</strong>
         <p>个交互实验已上线<br>后续页面将继续收录在这里</p>
       </aside>
     </section>
@@ -685,6 +690,25 @@
               <span>|Z(f)|</span>
               <span>R / L / C</span>
               <span>Q / BW</span>
+              <span>phase</span>
+            </div>
+            <span class="open-label">进入实验 <i>→</i></span>
+          </div>
+        </a>
+
+        <a class="lab-card bvd" href="./crystal-bvd-frequency-response.html">
+          <div class="preview">
+            <span class="preview-badge">CRYSTAL BVD MODEL</span>
+            <canvas id="bvdPreview" aria-label="串联 RLC 支路与并联电容的阻抗峰谷预览"></canvas>
+          </div>
+          <div class="card-body">
+            <span class="card-kicker">Experiment 04</span>
+            <h3>串联 RLC 并联电容</h3>
+            <p>晶体 BVD 等效模型：调整 Rm、Lm、Cm 与 Cp，观察串联谐振谷、反谐振峰和感性区间。</p>
+            <div class="card-meta" aria-hidden="true">
+              <span>Rm–Lm–Cm ∥ Cp</span>
+              <span>fs / fp</span>
+              <span>|Z|</span>
               <span>phase</span>
             </div>
             <span class="open-label">进入实验 <i>→</i></span>
@@ -906,10 +930,43 @@
         context.stroke();
       }
 
+      function drawBvd() {
+        const canvas = document.getElementById("bvdPreview");
+        const { context, width, height } = prepare(canvas);
+        context.clearRect(0, 0, width, height);
+        grid(context, width, height, 25, 18);
+
+        const left = 18;
+        const right = width - 18;
+        const top = 24;
+        const bottom = height - 24;
+        const points = Array.from({ length: 460 }, (_, index) => {
+          const ratio = index / 459;
+          const dipOffset = (ratio - 0.39) / 0.055;
+          const peakOffset = (ratio - 0.63) / 0.065;
+          const dip = 2.5 * Math.exp(-(dipOffset * dipOffset));
+          const peak = 3.1 * Math.exp(-(peakOffset * peakOffset));
+          const shape = 0.3 + peak - dip;
+          return { x: left + ratio * (right - left), y: bottom - (shape + 2.25) / 5.7 * (bottom - top) };
+        });
+        curve(context, points, palette.amber, 2.3);
+
+        [0.39, 0.63].forEach((ratio, index) => {
+          const x = left + ratio * (right - left);
+          context.beginPath(); context.moveTo(x, top); context.lineTo(x, bottom);
+          context.setLineDash([4, 5]); context.strokeStyle = index ? "#62e0a0" : palette.coral; context.lineWidth = 1.2; context.stroke();
+          context.setLineDash([]);
+          context.fillStyle = index ? "#62e0a0" : palette.coral;
+          context.font = "700 11px Inter, system-ui";
+          context.fillText(index ? "fp" : "fs", x + 6, top + 13 + index * 15);
+        });
+      }
+
       function drawAll() {
         drawSeries();
         drawParallel();
         drawFrequency();
+        drawBvd();
       }
 
       window.addEventListener("resize", drawAll);
