@@ -510,6 +510,25 @@
       transform: translateX(3px);
     }
 
+    .concept-entry.signal {
+      border-color: rgba(82, 227, 255, 0.20);
+      background: rgba(82, 227, 255, 0.045);
+    }
+
+    .concept-entry.signal:hover {
+      border-color: rgba(82, 227, 255, 0.42);
+      background: rgba(82, 227, 255, 0.075);
+    }
+
+    .concept-entry.signal > span {
+      border-color: rgba(82, 227, 255, 0.26);
+      color: var(--cyan);
+    }
+
+    .concept-entry.signal b {
+      color: var(--cyan);
+    }
+
     footer {
       display: flex;
       gap: 16px;
@@ -627,7 +646,7 @@
 
       <aside class="catalog-status" aria-label="实验数量">
         <span>Collection status</span>
-        <strong>05</strong>
+        <strong>06</strong>
         <p>个交互实验已上线<br>后续页面将继续收录在这里</p>
       </aside>
     </section>
@@ -726,6 +745,22 @@
       </a>
 
       <div class="future-note">新的电路小网页会继续以实验卡片的形式加入这个总入口。</div>
+    </section>
+
+    <section aria-labelledby="signalSection">
+      <header class="section-head">
+        <h2 id="signalSection">带宽与信号链</h2>
+        <p>低通滤波 · 上升时间 · SNR 权衡</p>
+      </header>
+
+      <a class="concept-entry signal" href="./nanopore-bandwidth-response.html">
+        <span>信号链 01</span>
+        <div>
+          <strong>纳米孔电流脉冲的电路带宽响应</strong>
+          <small>对比 1 kHz–1 MHz 带宽对同一阻塞脉冲的衰减与上升时间，叠加前端噪声观察还原度与 SNR 权衡；支持 RC / Butterworth 模型、沙盒调参和对比图导出</small>
+        </div>
+        <b>→</b>
+      </a>
     </section>
 
     <footer>

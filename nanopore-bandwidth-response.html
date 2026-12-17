@@ -1,0 +1,1881 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>纳米孔电流阻塞脉冲 · 电路带宽响应仿真</title>
+  <style>
+    /* ==========================================================================
+       1. Design Tokens & Theme Variables (Publication-Grade Scientific Palette)
+       ========================================================================== */
+    :root {
+      --bg-page: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --bg-input: #ffffff;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: rgba(37, 99, 235, 0.1);
+
+      /* Colorblind-friendly engineering palette for 4 bandwidths */
+      --c-1k: #dc2626;    /* Crimson */
+      --c-10k: #d97706;   /* Amber */
+      --c-100k: #2563eb;  /* Cobalt Blue */
+      --c-1m: #059669;    /* Emerald */
+      --c-ideal: #64748b; /* Slate Gray */
+
+      --badge-1k-bg: #fef2f2;   --badge-1k-fg: #b91c1c;
+      --badge-10k-bg: #fffbeb;  --badge-10k-fg: #b45309;
+      --badge-100k-bg: #eff6ff; --badge-100k-fg: #1d4ed8;
+      --badge-1m-bg: #ecfdf5;   --badge-1m-fg: #047857;
+
+      --canvas-bg: #ffffff;
+      --canvas-grid: #e2e8f0;
+      --canvas-axis: #94a3b8;
+      --canvas-text: #475569;
+
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg-page: #0b1120;
+      --bg-card: #111827;
+      --bg-subtle: #1e293b;
+      --bg-input: #0f172a;
+      --border: #1e293b;
+      --border-strong: #334155;
+      --text-primary: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+
+      --accent: #3b82f6;
+      --accent-hover: #60a5fa;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+
+      --c-1k: #f87171;
+      --c-10k: #fbbf24;
+      --c-100k: #60a5fa;
+      --c-1m: #34d399;
+      --c-ideal: #94a3b8;
+
+      --badge-1k-bg: rgba(248, 113, 113, 0.15);   --badge-1k-fg: #fca5a5;
+      --badge-10k-bg: rgba(251, 191, 36, 0.15);   --badge-10k-fg: #fcd34d;
+      --badge-100k-bg: rgba(96, 165, 250, 0.15);  --badge-100k-fg: #93c5fd;
+      --badge-1m-bg: rgba(52, 211, 153, 0.15);    --badge-1m-fg: #6ee7b7;
+
+      --canvas-bg: #0f172a;
+      --canvas-grid: #1e293b;
+      --canvas-axis: #475569;
+      --canvas-text: #94a3b8;
+
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+
+    /* ==========================================================================
+       2. Base Reset & Layout
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 20px 18px 48px;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==========================================================================
+       3. Header & Global Control Bar
+       ========================================================================== */
+    header.app-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-title h1 {
+      font-size: clamp(1.3rem, 2.5vw, 1.75rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .header-title p {
+      margin-top: 6px;
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+    }
+
+    .formula-pill {
+      display: inline-block;
+      padding: 1px 7px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+      color: var(--text-primary);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: inherit;
+    }
+
+    .btn:hover {
+      background: var(--bg-subtle);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    /* Global Physics Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px 20px;
+      align-items: center;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      margin-bottom: 22px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .control-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      padding: 3px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: inherit;
+    }
+
+    .segmented button.active {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .toggle-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      user-select: none;
+    }
+
+    .toggle-switch input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .noise-subcontrols {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-left: 12px;
+      border-left: 1px solid var(--border);
+    }
+
+    .noise-subcontrols.visible {
+      display: flex;
+    }
+
+    /* ==========================================================================
+       4. Cards & Sections
+       ========================================================================== */
+    section.card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      margin-bottom: 22px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .section-title {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-subtitle {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .section-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    /* ==========================================================================
+       5. Section 1: 4-Panel Grid & Overlay
+       ========================================================================== */
+    .grid-2x2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .sub-panel {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--canvas-bg);
+      padding: 12px 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sub-panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .bw-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.96rem;
+    }
+
+    .color-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .badge-1k { background: var(--badge-1k-bg); color: var(--badge-1k-fg); }
+    .badge-10k { background: var(--badge-10k-bg); color: var(--badge-10k-fg); }
+    .badge-100k { background: var(--badge-100k-bg); color: var(--badge-100k-fg); }
+    .badge-1m { background: var(--badge-1m-bg); color: var(--badge-1m-fg); }
+
+    .sub-panel-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 210px;
+    }
+
+    .canvas-wrap.tall {
+      height: 360px;
+    }
+
+    .canvas-wrap.medium {
+      height: 290px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: var(--radius-sm);
+    }
+
+    .overlay-wrap {
+      display: none;
+    }
+
+    .overlay-wrap.active {
+      display: block;
+    }
+
+    .grid-2x2.hidden {
+      display: none;
+    }
+
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 10px;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      align-items: center;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-line {
+      width: 18px;
+      height: 3px;
+      border-radius: 2px;
+    }
+
+    .legend-line.dashed {
+      height: 0;
+      border-top: 2px dashed var(--c-ideal);
+    }
+
+    /* ==========================================================================
+       6. Section 2: Interactive Sandbox
+       ========================================================================== */
+    .sandbox-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+      background: var(--bg-subtle);
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      margin-bottom: 16px;
+    }
+
+    .slider-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.86rem;
+      font-weight: 600;
+    }
+
+    .slider-val {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .preset-btn {
+      padding: 4px 9px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .preset-btn:hover, .preset-btn.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .kpi-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+
+    .kpi-label {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .kpi-value {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 3px;
+    }
+
+    .sandbox-hint {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+      text-align: right;
+    }
+
+    /* ==========================================================================
+       7. Section 3: Deep Dive Analysis Charts
+       ========================================================================== */
+    .analysis-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .chart-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--canvas-bg);
+      padding: 14px;
+    }
+
+    .chart-box h3 {
+      font-size: 0.94rem;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    .chart-box p {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    /* ==========================================================================
+       8. Section 4: Reference Table & Footer
+       ========================================================================== */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+      text-align: left;
+    }
+
+    th, td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th {
+      background: var(--bg-subtle);
+      font-weight: 700;
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background: var(--bg-subtle);
+    }
+
+    footer {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 28px;
+    }
+
+    /* Toast notification (replaces alert) */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      background: var(--text-primary);
+      color: var(--bg-card);
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 0.84rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 1000;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ==========================================================================
+       9. Responsive Adjustments
+       ========================================================================== */
+    @media (max-width: 860px) {
+      .grid-2x2, .analysis-grid {
+        grid-template-columns: 1fr;
+      }
+      .canvas-wrap.tall {
+        height: 280px;
+      }
+      .noise-subcontrols {
+        padding-left: 0;
+        border-left: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-title">
+        <h1>纳米孔电流阻塞脉冲 · 电路带宽响应仿真</h1>
+        <p>
+          基于低通滤波器解析模型，直观展示电路带宽 <span class="formula-pill">f<sub>c</sub></span>、上升时间 <span class="formula-pill">t<sub>r</sub> ≈ 0.35 / f<sub>c</sub></span> 与瞬态脉冲还原度及信噪比（SNR）的物理权衡。
+        </p>
+      </div>
+      <div class="header-actions">
+        <button class="btn" id="btnTheme" title="切换浅色/深色主题">🌗 深色模式</button>
+        <button class="btn btn-primary" id="btnExport">📷 导出对比图 (PNG)</button>
+      </div>
+    </header>
+
+    <!-- Global Physics Controls -->
+    <div class="toolbar">
+      <div class="control-group">
+        <span class="control-label">信号极性</span>
+        <div class="segmented" id="segPolarity">
+          <button data-val="blockade" class="active">纳米孔阻塞 (100→80 pA ↓)</button>
+          <button data-val="normalized">正向归一化 (0→100% ↑)</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label">滤波器模型</span>
+        <div class="segmented" id="segFilter">
+          <button data-val="rc1" class="active">1阶 RC 低通</button>
+          <button data-val="bw2">2阶 Butterworth</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label class="toggle-switch">
+          <input type="checkbox" id="chkNoise" />
+          <span>叠加前端噪声 (SNR 权衡)</span>
+        </label>
+        <div class="noise-subcontrols" id="noiseControls">
+          <div class="segmented" id="segNoiseType">
+            <button data-val="white" class="active">白噪声 ∝ √f<sub>c</sub></button>
+            <button data-val="capacitive">电容噪声 ∝ f<sub>c</sub><sup>1.5</sup></button>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="control-label">基底强度</span>
+            <input type="range" id="sliderNoise" min="0.2" max="3.0" step="0.1" value="1.0" style="width:90px;" />
+            <span class="mono" id="valNoise" style="font-size:0.78rem;min-width:34px;">1.0×</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 1: 4 Classic Bandwidths Comparison -->
+    <section class="card">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">1. 四档经典带宽对比（当前脉冲持续时间 <span class="mono" id="lblCompT">10.0 µs</span>）</h2>
+          <p class="section-subtitle">对比 1 kHz / 10 kHz / 100 kHz / 1 MHz 滤波器对同一理想矩形阻塞脉冲的时域响应。</p>
+        </div>
+        <div class="section-controls">
+          <div class="segmented" id="segViewMode">
+            <button data-val="grid" class="active">四宫格独立对比 (2×2)</button>
+            <button data-val="overlay">同图叠加对比 (Overlay)</button>
+          </div>
+          <div class="segmented" id="segTimeWin">
+            <button data-val="short" class="active">聚焦脉冲窗口</button>
+            <button data-val="long">长拖尾观察窗口</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2x2 Grid View -->
+      <div class="grid-2x2" id="viewGrid">
+        <!-- 1 kHz -->
+        <div class="sub-panel">
+          <div class="sub-panel-head">
+            <div class="bw-title"><span class="color-dot" style="background:var(--c-1k)"></span>1 kHz</div>
+            <span class="badge badge-1k" id="badge-1k">严重衰减</span>
+          </div>
+          <div class="sub-panel-meta mono" id="meta-1k"></div>
+          <div class="canvas-wrap"><canvas id="cv-1k"></canvas></div>
+        </div>
+        <!-- 10 kHz -->
+        <div class="sub-panel">
+          <div class="sub-panel-head">
+            <div class="bw-title"><span class="color-dot" style="background:var(--c-10k)"></span>10 kHz</div>
+            <span class="badge badge-10k" id="badge-10k">未充分响应即结束</span>
+          </div>
+          <div class="sub-panel-meta mono" id="meta-10k"></div>
+          <div class="canvas-wrap"><canvas id="cv-10k"></canvas></div>
+        </div>
+        <!-- 100 kHz -->
+        <div class="sub-panel">
+          <div class="sub-panel-head">
+            <div class="bw-title"><span class="color-dot" style="background:var(--c-100k)"></span>100 kHz</div>
+            <span class="badge badge-100k" id="badge-100k">较好捕捉脉冲</span>
+          </div>
+          <div class="sub-panel-meta mono" id="meta-100k"></div>
+          <div class="canvas-wrap"><canvas id="cv-100k"></canvas></div>
+        </div>
+        <!-- 1 MHz -->
+        <div class="sub-panel">
+          <div class="sub-panel-head">
+            <div class="bw-title"><span class="color-dot" style="background:var(--c-1m)"></span>1 MHz</div>
+            <span class="badge badge-1m" id="badge-1m">准确还原脉冲</span>
+          </div>
+          <div class="sub-panel-meta mono" id="meta-1m"></div>
+          <div class="canvas-wrap"><canvas id="cv-1m"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Overlay View -->
+      <div class="overlay-wrap" id="viewOverlay">
+        <div class="legend-bar">
+          <span class="legend-item"><span class="legend-line dashed"></span>理想脉冲</span>
+          <span class="legend-item"><span class="legend-line" style="background:var(--c-1k)"></span>1 kHz</span>
+          <span class="legend-item"><span class="legend-line" style="background:var(--c-10k)"></span>10 kHz</span>
+          <span class="legend-item"><span class="legend-line" style="background:var(--c-100k)"></span>100 kHz</span>
+          <span class="legend-item"><span class="legend-line" style="background:var(--c-1m)"></span>1 MHz</span>
+        </div>
+        <div class="canvas-wrap tall"><canvas id="cv-overlay"></canvas></div>
+      </div>
+    </section>
+
+    <!-- Section 2: Interactive Sandbox -->
+    <section class="card">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">2. 自由调节沙盒（交互式示波器）</h2>
+          <p class="section-subtitle">连续调节滤波器带宽与分子过孔时间，在画布上移动鼠标或手指即可读取精确瞬时数值。</p>
+        </div>
+      </div>
+
+      <div class="sandbox-controls">
+        <div class="slider-block">
+          <div class="slider-head">
+            <span>电路带宽 f<sub>c</sub>（对数刻度）</span>
+            <span class="slider-val mono" id="valFc">100 kHz</span>
+          </div>
+          <!-- log10(fc in Hz): 0.5 kHz (2.699) to 5 MHz (6.699) -->
+          <input type="range" id="sliderFc" min="2.69897" max="6.69897" step="0.005" value="5.0" />
+          <div class="preset-row" id="fcPresets">
+            <button class="preset-btn" data-fc="1000">1 kHz</button>
+            <button class="preset-btn" data-fc="10000">10 kHz</button>
+            <button class="preset-btn active" data-fc="100000">100 kHz</button>
+            <button class="preset-btn" data-fc="1000000">1 MHz</button>
+          </div>
+        </div>
+
+        <div class="slider-block">
+          <div class="slider-head">
+            <span>脉冲持续时间 T（过孔时间）</span>
+            <span class="slider-val mono" id="valT">10.0 µs</span>
+          </div>
+          <input type="range" id="sliderT" min="1" max="100" step="0.5" value="10" />
+          <div class="preset-row" id="tPresets">
+            <button class="preset-btn" data-t="2">2 µs</button>
+            <button class="preset-btn active" data-t="10">10 µs</button>
+            <button class="preset-btn" data-t="30">30 µs</button>
+            <button class="preset-btn" data-t="100">100 µs</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live KPI Strip -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">电路带宽 f<sub>c</sub></div>
+          <div class="kpi-value mono" id="kpiFc">100 kHz</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">时间常数 τ</div>
+          <div class="kpi-value mono" id="kpiTau">1.59 µs</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">上升时间 t<sub>r</sub> (10%–90%)</div>
+          <div class="kpi-value mono" id="kpiTr">3.50 µs</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">峰值还原度</div>
+          <div class="kpi-value mono" id="kpiPeak">99.8%</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">实测半高宽 FWHM</div>
+          <div class="kpi-value mono" id="kpiFwhm">10.0 µs</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">信噪比 SNR</div>
+          <div class="kpi-value mono" id="kpiSnr">∞ (无噪声)</div>
+        </div>
+      </div>
+
+      <div class="canvas-wrap tall" style="border:1px solid var(--border);border-radius:var(--radius-md);background:var(--canvas-bg);">
+        <canvas id="cv-sandbox"></canvas>
+      </div>
+      <div class="sandbox-hint">提示：在波形图上悬停或滑动，可查看任意时刻的理想电流与滤波输出值。</div>
+    </section>
+
+    <!-- Section 3: Deep Dive Analysis -->
+    <section class="card">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">3. 深度视角：时域还原度曲线 &amp; 频域带宽匹配</h2>
+          <p class="section-subtitle">从时域峰值衰减与频域主瓣截断两个维度，理解为何检测 10 µs 脉冲通常需要 ≥ 100 kHz 带宽。</p>
+        </div>
+      </div>
+
+      <div class="analysis-grid">
+        <div class="chart-box">
+          <h3>峰值还原度 vs. 电路带宽</h3>
+          <p>纵轴为脉冲最大响应幅度占比，虚线标注 90% 与 99% 阈值，蓝圈为当前沙盒带宽。</p>
+          <div class="canvas-wrap medium"><canvas id="cv-recovery"></canvas></div>
+        </div>
+        <div class="chart-box">
+          <h3>频域视角：脉冲频谱 |sinc(f·T)| vs. 滤波器 |H(f)|</h3>
+          <p>矩形脉冲的主要能量集中在第一零点 f = 1/T 以内；滤波器截止频率需覆盖主瓣以防严重失真。</p>
+          <div class="canvas-wrap medium"><canvas id="cv-freq"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Dynamic Reference Table -->
+    <section class="card">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">4. 原理速查表（基于当前脉冲持续时间 <span class="mono" id="lblTableT">10.0 µs</span>）</h2>
+          <p class="section-subtitle">随着脉冲宽度 T 或滤波器模型改变，下表所有物理量均实时更新。</p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>电路带宽 f<sub>c</sub></th>
+              <th>时间常数 τ</th>
+              <th>上升时间 t<sub>r</sub> (10%–90%)</th>
+              <th>峰值还原度</th>
+              <th>实测半高宽 FWHM</th>
+              <th>展宽比 (FWHM / T)</th>
+              <th>检测效果评估</th>
+            </tr>
+          </thead>
+          <tbody id="refTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      纳米孔电流阻塞脉冲与电路带宽关系交互仿真 · 纯原生 HTML5 Canvas 构建 · 可直接部署至 GitHub Pages
+    </footer>
+  </div>
+
+  <div class="toast" id="toast">已导出高清对比图 (PNG)</div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ========================================================================
+         1. Application State & Constants
+         ======================================================================== */
+      const PRESET_BWS = [
+        { fc: 1e3,   label: '1 kHz',   key: '1k',   cssVar: '--c-1k',   badgeCls: 'badge-1k' },
+        { fc: 10e3,  label: '10 kHz',  key: '10k',  cssVar: '--c-10k',  badgeCls: 'badge-10k' },
+        { fc: 100e3, label: '100 kHz', key: '100k', cssVar: '--c-100k', badgeCls: 'badge-100k' },
+        { fc: 1e6,   label: '1 MHz',   key: '1m',   cssVar: '--c-1m',   badgeCls: 'badge-1m' }
+      ];
+
+      const state = {
+        theme: 'light',
+        polarity: 'blockade',   // 'blockade' (100 -> 80 pA) | 'normalized' (0 -> 100%)
+        filterModel: 'rc1',     // 'rc1' | 'bw2'
+        viewMode: 'grid',       // 'grid' | 'overlay'
+        timeWindow: 'short',    // 'short' | 'long'
+        fc: 100e3,              // Hz (sandbox)
+        T_us: 10.0,             // Pulse duration in µs
+        noiseEnabled: false,
+        noiseType: 'white',     // 'white' (propto sqrt(fc)) | 'capacitive' (propto fc^1.5)
+        noiseScale: 1.0,
+        hoverX: null            // Normalized [0..1] or pixel x on sandbox canvas
+      };
+
+      // Baseline and blockade depth for authentic nanopore mode
+      const I0_PA = 100.0;
+      const DELTA_I_PA = 20.0;
+
+      /* ========================================================================
+         2. Core Physics & Analytical Filter Models
+         ======================================================================== */
+
+      /**
+       * 1st-order RC step response: 1 - exp(-t / tau)
+       * 2nd-order Butterworth step response (zeta = 1/sqrt(2), wn = 2*pi*fc):
+       *   s(t) = 1 - exp(-wn*t/sqrt(2)) * (cos(wn*t/sqrt(2)) + sin(wn*t/sqrt(2)))
+       */
+      function stepResponse(t_sec, fc, model) {
+        if (t_sec <= 0) return 0;
+        const wn = 2 * Math.PI * fc;
+        if (model === 'bw2') {
+          const x = (wn * t_sec) / Math.SQRT2;
+          if (x > 40) return 1.0;
+          return 1.0 - Math.exp(-x) * (Math.cos(x) + Math.sin(x));
+        } else {
+          const x = wn * t_sec; // t / tau
+          if (x > 40) return 1.0;
+          return 1.0 - Math.exp(-x);
+        }
+      }
+
+      /**
+       * Exact analytical pulse response by linearity: y(t) = s(t - t0) - s(t - t0 - T)
+       */
+      function pulseResponse(t_us, t0_us, T_us, fc, model) {
+        const dt1 = (t_us - t0_us) * 1e-6;
+        if (dt1 <= 0) return 0;
+        const dt2 = (t_us - t0_us - T_us) * 1e-6;
+        return stepResponse(dt1, fc, model) - stepResponse(dt2, fc, model);
+      }
+
+      /**
+       * Rise time (10% to 90%) in microseconds.
+       * For 1st-order RC: tau * ln(9) ≈ 0.3497 / fc.
+       * For 2nd-order Butterworth: numerically exact factor ≈ 0.3420 / fc.
+       */
+      function calcRiseTimeUs(fc, model) {
+        if (model === 'bw2') {
+          return (0.3420 / fc) * 1e6;
+        }
+        return (Math.log(9) / (2 * Math.PI * fc)) * 1e6;
+      }
+
+      /**
+       * Compute peak recovery ratio (fraction, e.g., 0.998) and FWHM (µs).
+       */
+      function analyzePulse(T_us, fc, model) {
+        let peak = 0;
+        if (model === 'rc1') {
+          const tau_us = 1e6 / (2 * Math.PI * fc);
+          peak = 1 - Math.exp(-T_us / tau_us);
+        } else {
+          // Sample finely over [0, T_us + 2/fc] to capture exact peak (including overshoot)
+          const tEnd = T_us + Math.min(T_us * 2, (1.5 / fc) * 1e6);
+          const N = 600;
+          for (let i = 0; i <= N; i++) {
+            const t = (i / N) * tEnd;
+            const y = pulseResponse(t, 0, T_us, fc, model);
+            if (y > peak) peak = y;
+          }
+        }
+
+        // Compute FWHM (time spent above 0.5 * peak)
+        const half = 0.5 * peak;
+        let tRiseHalf = null;
+        let tFallHalf = null;
+        const tau_us = 1e6 / (2 * Math.PI * fc);
+        const searchEnd = T_us + Math.max(T_us * 2, tau_us * 8);
+        const steps = 1000;
+        let prevY = 0;
+        for (let i = 1; i <= steps; i++) {
+          const t = (i / steps) * searchEnd;
+          const y = pulseResponse(t, 0, T_us, fc, model);
+          if (tRiseHalf === null && prevY < half && y >= half) {
+            const frac = (half - prevY) / (y - prevY || 1e-12);
+            tRiseHalf = ((i - 1 + frac) / steps) * searchEnd;
+          }
+          if (tRiseHalf !== null && t > T_us && prevY >= half && y < half) {
+            const frac = (prevY - half) / (prevY - y || 1e-12);
+            tFallHalf = ((i - 1 + frac) / steps) * searchEnd;
+            break;
+          }
+          prevY = y;
+        }
+        const fwhm = (tRiseHalf !== null && tFallHalf !== null) ? (tFallHalf - tRiseHalf) : T_us;
+
+        return { peak, fwhm };
+      }
+
+      /**
+       * Noise RMS in normalized pulse units (1.0 = full pulse amplitude 20 pA).
+       * Calibrated so at fc = 100 kHz, base scale 1.0 gives ~3.5% RMS (SNR ≈ 28.5, realistic).
+       */
+      function calcNoiseRmsNormalized(fc) {
+        if (!state.noiseEnabled) return 0;
+        const fRef = 100e3;
+        const baseAtRef = 0.035 * state.noiseScale;
+        if (state.noiseType === 'capacitive') {
+          // High-frequency dielectric/capacitive noise scales ~ fc^1.5
+          return baseAtRef * Math.pow(fc / fRef, 1.5);
+        }
+        // White thermal noise scales ~ sqrt(fc)
+        return baseAtRef * Math.sqrt(fc / fRef);
+      }
+
+      /**
+       * Deterministic pseudo-random Gaussian noise generator (Mulberry32 + Box-Muller)
+       * so waveforms stay stable when hovering without distracting strobe flicker.
+       */
+      function createRng(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a |= 0; a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function generateGaussianSeries(n, seed) {
+        const rng = createRng(seed);
+        const out = new Float32Array(n);
+        for (let i = 0; i < n; i += 2) {
+          const u1 = Math.max(1e-7, rng());
+          const u2 = rng();
+          const z0 = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+          const z1 = Math.sqrt(-2.0 * Math.log(u1)) * Math.sin(2.0 * Math.PI * u2);
+          out[i] = z0;
+          if (i + 1 < n) out[i + 1] = z1;
+        }
+        return out;
+      }
+
+      /**
+       * Verdict classification based on peak recovery & rise time ratio
+       */
+      function getVerdict(peakRatio, tr_us, T_us) {
+        if (peakRatio < 0.20) return { text: '严重衰减', cls: 'badge-1k' };
+        if (peakRatio < 0.85) return { text: '未充分响应即结束', cls: 'badge-10k' };
+        if (tr_us > T_us * 0.12) return { text: '较好捕捉脉冲', cls: 'badge-100k' };
+        return { text: '准确还原脉冲', cls: 'badge-1m' };
+      }
+
+      /* ========================================================================
+         3. Formatting & Theme Helpers
+         ======================================================================== */
+      function formatFreq(fc) {
+        if (fc >= 1e6) return (fc / 1e6).toFixed(fc % 1e6 === 0 ? 0 : 2) + ' MHz';
+        if (fc >= 1e3) return (fc / 1e3).toFixed(fc >= 100e3 ? 0 : (fc >= 10e3 ? 1 : 2)).replace(/\.0+$/, '') + ' kHz';
+        return fc.toFixed(0) + ' Hz';
+      }
+
+      function formatTimeUs(us) {
+        if (us >= 100) return us.toFixed(0) + ' µs';
+        if (us >= 10) return us.toFixed(1) + ' µs';
+        if (us >= 1) return us.toFixed(2) + ' µs';
+        return us.toFixed(2) + ' µs';
+      }
+
+      function getCssVar(name) {
+        return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      }
+
+      function mapNormalizedToDisplay(yNorm) {
+        if (state.polarity === 'blockade') {
+          return I0_PA - yNorm * DELTA_I_PA; // 100 pA down to 80 pA
+        }
+        return yNorm * 100.0; // 0% up to 100%
+      }
+
+      function getTimeWindowRange() {
+        const T = state.T_us;
+        if (state.timeWindow === 'long') {
+          // Long decay tail window: 0 to max(300, 15*T) µs
+          const t0 = Math.max(10, T * 0.5);
+          const tMax = Math.max(300, T * 15);
+          return { t0, tMax };
+        }
+        // Focused pulse window: for T=10 µs, t0=5 µs, tMax=35 µs
+        const t0 = T * 0.5;
+        const tMax = T * 3.5;
+        return { t0, tMax };
+      }
+
+      /* ========================================================================
+         4. HiDPI Canvas Setup Utility
+         ======================================================================== */
+      function setupCanvas(canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const w = Math.max(10, Math.floor(rect.width));
+        const h = Math.max(10, Math.floor(rect.height));
+        if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+          canvas.width = Math.floor(w * dpr);
+          canvas.height = Math.floor(h * dpr);
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx, w, h };
+      }
+
+      /* ========================================================================
+         5. Generic Waveform Plotter (Used by 2x2, Overlay, Sandbox, PNG Export)
+         ======================================================================== */
+      function drawWaveformPlot(ctx, w, h, opts) {
+        const {
+          t0, tMax, T_us, curves, // curves: [{ fc, color, lineWidth, seed }]
+          showYLabel = true,
+          showXLabel = true,
+          hoverX = null
+        } = opts;
+
+        const pad = {
+          top: 16,
+          right: 16,
+          bottom: showXLabel ? 32 : 22,
+          left: showYLabel ? 52 : 42
+        };
+        const pw = w - pad.left - pad.right;
+        const ph = h - pad.top - pad.bottom;
+        if (pw <= 10 || ph <= 10) return;
+
+        const bg = getCssVar('--canvas-bg');
+        const gridColor = getCssVar('--canvas-grid');
+        const axisColor = getCssVar('--canvas-axis');
+        const textColor = getCssVar('--canvas-text');
+        const idealColor = getCssVar('--c-ideal');
+
+        // Background
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+
+        // Y-axis domain in normalized [0..1] space
+        // Allow headroom for Butterworth overshoot (~4.3%) and noise
+        const yMinNorm = -0.18;
+        const yMaxNorm = 1.18;
+
+        const xToPx = (t) => pad.left + (t / tMax) * pw;
+        const yNormToPx = (yn) => {
+          if (state.polarity === 'blockade') {
+            // Baseline (0) near top, blockade (1) near bottom
+            const frac = (yn - yMinNorm) / (yMaxNorm - yMinNorm);
+            return pad.top + frac * ph;
+          } else {
+            // 0 near bottom, 1 near top
+            const frac = (yn - yMinNorm) / (yMaxNorm - yMinNorm);
+            return pad.top + (1 - frac) * ph;
+          }
+        };
+
+        // Horizontal Grid & Y Ticks
+        ctx.strokeStyle = gridColor;
+        ctx.lineWidth = 1;
+        ctx.fillStyle = textColor;
+        ctx.font = '11px ' + getCssVar('--font-mono');
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+
+        const yTicks = [0, 0.5, 1.0];
+        yTicks.forEach((yn) => {
+          const py = yNormToPx(yn);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, py);
+          ctx.lineTo(pad.left + pw, py);
+          ctx.stroke();
+
+          const label = state.polarity === 'blockade'
+            ? (I0_PA - yn * DELTA_I_PA).toFixed(0)
+            : (yn * 100).toFixed(0) + '%';
+          ctx.fillText(label, pad.left - 6, py);
+        });
+
+        // Vertical Grid & X Ticks
+        const xTickCount = 5;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        for (let i = 0; i <= xTickCount; i++) {
+          const tVal = (i / xTickCount) * tMax;
+          const px = xToPx(tVal);
+          ctx.beginPath();
+          ctx.moveTo(px, pad.top);
+          ctx.lineTo(px, pad.top + ph);
+          ctx.stroke();
+          ctx.fillText(tVal.toFixed(tMax >= 50 ? 0 : 1), px, pad.top + ph + 5);
+        }
+
+        // Axis labels
+        ctx.fillStyle = textColor;
+        ctx.font = '11px ' + getCssVar('--font-sans');
+        if (showXLabel) {
+          ctx.textAlign = 'center';
+          ctx.fillText('时间 t (µs)', pad.left + pw / 2, h - 13);
+        }
+        if (showYLabel) {
+          ctx.save();
+          ctx.translate(13, pad.top + ph / 2);
+          ctx.rotate(-Math.PI / 2);
+          ctx.textAlign = 'center';
+          ctx.fillText(state.polarity === 'blockade' ? '电流 (pA)' : '归一化幅值', 0, 0);
+          ctx.restore();
+        }
+
+        // Subtle shaded region for ideal pulse duration [t0, t0 + T]
+        ctx.fillStyle = state.theme === 'dark' ? 'rgba(148,163,184,0.07)' : 'rgba(100,116,139,0.07)';
+        ctx.fillRect(xToPx(t0), pad.top, xToPx(t0 + T_us) - xToPx(t0), ph);
+
+        // Ideal Rectangular Pulse (Dashed)
+        ctx.save();
+        ctx.strokeStyle = idealColor;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(xToPx(0), yNormToPx(0));
+        ctx.lineTo(xToPx(t0), yNormToPx(0));
+        ctx.lineTo(xToPx(t0), yNormToPx(1));
+        ctx.lineTo(xToPx(t0 + T_us), yNormToPx(1));
+        ctx.lineTo(xToPx(t0 + T_us), yNormToPx(0));
+        ctx.lineTo(xToPx(tMax), yNormToPx(0));
+        ctx.stroke();
+        ctx.restore();
+
+        // Filtered Curves
+        const N = Math.max(240, Math.min(700, Math.floor(pw * 1.4)));
+        curves.forEach((curve) => {
+          const rms = calcNoiseRmsNormalized(curve.fc);
+          const noiseArr = rms > 0 ? generateGaussianSeries(N + 1, curve.seed || 42) : null;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(pad.left, pad.top, pw, ph);
+          ctx.clip();
+
+          ctx.strokeStyle = curve.color;
+          ctx.lineWidth = curve.lineWidth || 2.2;
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          for (let i = 0; i <= N; i++) {
+            const t = (i / N) * tMax;
+            let y = pulseResponse(t, t0, T_us, curve.fc, state.filterModel);
+            if (noiseArr) y += noiseArr[i] * rms;
+            const px = xToPx(t);
+            const py = yNormToPx(y);
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // Axes Border
+        ctx.strokeStyle = axisColor;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(pad.left, pad.top, pw, ph);
+
+        // Interactive Hover Crosshair (Sandbox)
+        if (hoverX !== null && hoverX >= pad.left && hoverX <= pad.left + pw && curves.length === 1) {
+          const tHover = ((hoverX - pad.left) / pw) * tMax;
+          const idealY = (tHover >= t0 && tHover <= t0 + T_us) ? 1.0 : 0.0;
+          const filtY = pulseResponse(tHover, t0, T_us, curves[0].fc, state.filterModel);
+
+          ctx.save();
+          ctx.strokeStyle = axisColor;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(hoverX, pad.top);
+          ctx.lineTo(hoverX, pad.top + ph);
+          ctx.stroke();
+          ctx.restore();
+
+          // Highlight dot on filtered curve
+          const dotY = yNormToPx(filtY);
+          ctx.fillStyle = curves[0].color;
+          ctx.beginPath();
+          ctx.arc(hoverX, dotY, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = bg;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          // Tooltip box
+          const unit = state.polarity === 'blockade' ? ' pA' : '%';
+          const idealDisp = mapNormalizedToDisplay(idealY).toFixed(1) + unit;
+          const filtDisp = mapNormalizedToDisplay(filtY).toFixed(2) + unit;
+          const lines = [
+            `t = ${tHover.toFixed(2)} µs`,
+            `理想: ${idealDisp}`,
+            `输出: ${filtDisp}`
+          ];
+
+          ctx.font = '11.5px ' + getCssVar('--font-mono');
+          const boxW = 138;
+          const boxH = 58;
+          let bx = hoverX + 12;
+          if (bx + boxW > pad.left + pw) bx = hoverX - boxW - 12;
+          let by = pad.top + 10;
+
+          ctx.fillStyle = state.theme === 'dark' ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.94)';
+          ctx.strokeStyle = getCssVar('--border-strong');
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(bx, by, boxW, boxH, 6) : ctx.rect(bx, by, boxW, boxH);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = getCssVar('--text-primary');
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          lines.forEach((line, idx) => {
+            ctx.fillText(line, bx + 9, by + 8 + idx * 15);
+          });
+        }
+      }
+
+      /* ========================================================================
+         6. Section 3 Charts: Peak Recovery vs BW & Frequency Domain
+         ======================================================================== */
+      function renderRecoveryChart() {
+        const canvas = document.getElementById('cv-recovery');
+        const { ctx, w, h } = setupCanvas(canvas);
+        const pad = { top: 18, right: 18, bottom: 34, left: 48 };
+        const pw = w - pad.left - pad.right;
+        const ph = h - pad.top - pad.bottom;
+
+        const bg = getCssVar('--canvas-bg');
+        const gridColor = getCssVar('--canvas-grid');
+        const axisColor = getCssVar('--canvas-axis');
+        const textColor = getCssVar('--canvas-text');
+        const accent = getCssVar('--accent');
+
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+
+        const logMin = Math.log10(500);   // 0.5 kHz
+        const logMax = Math.log10(5e6);   // 5 MHz
+        const xToPx = (fc) => pad.left + ((Math.log10(fc) - logMin) / (logMax - logMin)) * pw;
+        const yToPx = (pct) => pad.top + (1 - pct / 110) * ph; // 0% to 110%
+
+        // Grid Y
+        ctx.strokeStyle = gridColor;
+        ctx.lineWidth = 1;
+        ctx.fillStyle = textColor;
+        ctx.font = '11px ' + getCssVar('--font-mono');
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        [0, 25, 50, 75, 100].forEach((v) => {
+          const py = yToPx(v);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, py);
+          ctx.lineTo(pad.left + pw, py);
+          ctx.stroke();
+          ctx.fillText(v + '%', pad.left - 6, py);
+        });
+
+        // Grid X (Decades)
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        [1e3, 10e3, 100e3, 1e6].forEach((f) => {
+          const px = xToPx(f);
+          ctx.beginPath();
+          ctx.moveTo(px, pad.top);
+          ctx.lineTo(px, pad.top + ph);
+          ctx.stroke();
+          ctx.fillText(formatFreq(f), px, pad.top + ph + 6);
+        });
+
+        // 90% and 99% threshold dashed lines
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = getCssVar('--c-1m');
+        ctx.globalAlpha = 0.65;
+        [90, 99].forEach((thr) => {
+          const py = yToPx(thr);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, py);
+          ctx.lineTo(pad.left + pw, py);
+          ctx.stroke();
+        });
+        ctx.restore();
+
+        // Main Curve
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        const N = 220;
+        for (let i = 0; i <= N; i++) {
+          const lf = logMin + (i / N) * (logMax - logMin);
+          const fc = Math.pow(10, lf);
+          const { peak } = analyzePulse(state.T_us, fc, state.filterModel);
+          const px = pad.left + (i / N) * pw;
+          const py = yToPx(peak * 100);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // 4 Classic Preset Dots
+        PRESET_BWS.forEach((p) => {
+          const { peak } = analyzePulse(state.T_us, p.fc, state.filterModel);
+          const px = xToPx(p.fc);
+          const py = yToPx(peak * 100);
+          ctx.fillStyle = getCssVar(p.cssVar);
+          ctx.beginPath();
+          ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = bg;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        });
+
+        // Current Sandbox Marker
+        const cur = analyzePulse(state.T_us, state.fc, state.filterModel);
+        const cx = xToPx(state.fc);
+        const cy = yToPx(cur.peak * 100);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 7.5, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Axes Border & Label
+        ctx.strokeStyle = axisColor;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(pad.left, pad.top, pw, ph);
+        ctx.fillStyle = textColor;
+        ctx.font = '11px ' + getCssVar('--font-sans');
+        ctx.textAlign = 'center';
+        ctx.fillText('电路带宽 f_c（对数坐标）', pad.left + pw / 2, h - 12);
+      }
+
+      function renderFrequencyChart() {
+        const canvas = document.getElementById('cv-freq');
+        const { ctx, w, h } = setupCanvas(canvas);
+        const pad = { top: 18, right: 18, bottom: 34, left: 48 };
+        const pw = w - pad.left - pad.right;
+        const ph = h - pad.top - pad.bottom;
+
+        const bg = getCssVar('--canvas-bg');
+        const gridColor = getCssVar('--canvas-grid');
+        const axisColor = getCssVar('--canvas-axis');
+        const textColor = getCssVar('--canvas-text');
+        const accent = getCssVar('--accent');
+
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+
+        const logMin = Math.log10(500);
+        const logMax = Math.log10(5e6);
+        const xToPx = (f) => pad.left + ((Math.log10(f) - logMin) / (logMax - logMin)) * pw;
+        const yToPx = (mag) => pad.top + (1 - mag / 1.08) * ph;
+
+        // Grid Y
+        ctx.strokeStyle = gridColor;
+        ctx.lineWidth = 1;
+        ctx.fillStyle = textColor;
+        ctx.font = '11px ' + getCssVar('--font-mono');
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        [0, 0.5, 0.707, 1.0].forEach((v) => {
+          const py = yToPx(v);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, py);
+          ctx.lineTo(pad.left + pw, py);
+          ctx.stroke();
+          ctx.fillText(v === 0.707 ? '-3dB' : v.toFixed(1), pad.left - 6, py);
+        });
+
+        // Grid X
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        [1e3, 10e3, 100e3, 1e6].forEach((f) => {
+          const px = xToPx(f);
+          ctx.beginPath();
+          ctx.moveTo(px, pad.top);
+          ctx.lineTo(px, pad.top + ph);
+          ctx.stroke();
+          ctx.fillText(formatFreq(f), px, pad.top + ph + 6);
+        });
+
+        const T_sec = state.T_us * 1e-6;
+        const N = 360;
+
+        // 1. Pulse Spectrum |sinc(f * T)| filled area
+        ctx.fillStyle = state.theme === 'dark' ? 'rgba(148,163,184,0.18)' : 'rgba(100,116,139,0.15)';
+        ctx.strokeStyle = getCssVar('--c-ideal');
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, yToPx(0));
+        for (let i = 0; i <= N; i++) {
+          const f = Math.pow(10, logMin + (i / N) * (logMax - logMin));
+          const x = Math.PI * f * T_sec;
+          const mag = x < 1e-6 ? 1.0 : Math.abs(Math.sin(x) / x);
+          ctx.lineTo(pad.left + (i / N) * pw, yToPx(mag));
+        }
+        ctx.lineTo(pad.left + pw, yToPx(0));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 2. Filter |H(f)| for current sandbox fc
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let i = 0; i <= N; i++) {
+          const f = Math.pow(10, logMin + (i / N) * (logMax - logMin));
+          const r = f / state.fc;
+          const H = state.filterModel === 'bw2'
+            ? 1 / Math.sqrt(1 + Math.pow(r, 4))
+            : 1 / Math.sqrt(1 + r * r);
+          const px = pad.left + (i / N) * pw;
+          const py = yToPx(H);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // Vertical marker for f = 1/T (Main lobe first zero)
+        const fMainLobe = 1 / T_sec;
+        if (fMainLobe >= 500 && fMainLobe <= 5e6) {
+          const lx = xToPx(fMainLobe);
+          ctx.save();
+          ctx.setLineDash([4, 3]);
+          ctx.strokeStyle = getCssVar('--c-10k');
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(lx, pad.top);
+          ctx.lineTo(lx, pad.top + ph);
+          ctx.stroke();
+          ctx.fillStyle = getCssVar('--c-10k');
+          ctx.font = '10.5px ' + getCssVar('--font-mono');
+          ctx.textAlign = 'left';
+          ctx.fillText('1/T=' + formatFreq(fMainLobe), Math.min(lx + 4, pad.left + pw - 74), pad.top + 6);
+          ctx.restore();
+        }
+
+        // Border & Label
+        ctx.strokeStyle = axisColor;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(pad.left, pad.top, pw, ph);
+        ctx.fillStyle = textColor;
+        ctx.font = '11px ' + getCssVar('--font-sans');
+        ctx.textAlign = 'center';
+        ctx.fillText('频率 f（对数坐标）', pad.left + pw / 2, h - 12);
+      }
+
+      /* ========================================================================
+         7. Master Render Pipeline
+         ======================================================================== */
+      function renderAll() {
+        const { t0, tMax } = getTimeWindowRange();
+
+        // Update dynamic T labels
+        document.getElementById('lblCompT').textContent = state.T_us.toFixed(1) + ' µs';
+        document.getElementById('lblTableT').textContent = state.T_us.toFixed(1) + ' µs';
+
+        // Section 1: 4-panel or Overlay
+        if (state.viewMode === 'grid') {
+          PRESET_BWS.forEach((p, idx) => {
+            const { peak } = analyzePulse(state.T_us, p.fc, state.filterModel);
+            const tr = calcRiseTimeUs(p.fc, state.filterModel);
+            const verdict = getVerdict(peak, tr, state.T_us);
+
+            const badge = document.getElementById('badge-' + p.key);
+            badge.textContent = verdict.text;
+            badge.className = 'badge ' + verdict.cls;
+
+            document.getElementById('meta-' + p.key).innerHTML =
+              `<span>t<sub>r</sub> = ${formatTimeUs(tr)}</span><span>峰值还原: <strong>${(peak * 100).toFixed(1)}%</strong></span>`;
+
+            const cv = document.getElementById('cv-' + p.key);
+            const { ctx, w, h } = setupCanvas(cv);
+            drawWaveformPlot(ctx, w, h, {
+              t0, tMax, T_us: state.T_us,
+              curves: [{ fc: p.fc, color: getCssVar(p.cssVar), lineWidth: 2.2, seed: 100 + idx * 17 }],
+              showYLabel: true,
+              showXLabel: true
+            });
+          });
+        } else {
+          const cv = document.getElementById('cv-overlay');
+          const { ctx, w, h } = setupCanvas(cv);
+          drawWaveformPlot(ctx, w, h, {
+            t0, tMax, T_us: state.T_us,
+            curves: PRESET_BWS.map((p, idx) => ({
+              fc: p.fc,
+              color: getCssVar(p.cssVar),
+              lineWidth: 2.2,
+              seed: 100 + idx * 17
+            })),
+            showYLabel: true,
+            showXLabel: true
+          });
+        }
+
+        // Section 2: Sandbox KPIs & Canvas
+        const tau_us = 1e6 / (2 * Math.PI * state.fc);
+        const tr_us = calcRiseTimeUs(state.fc, state.filterModel);
+        const { peak, fwhm } = analyzePulse(state.T_us, state.fc, state.filterModel);
+        const noiseRms = calcNoiseRmsNormalized(state.fc);
+
+        document.getElementById('valFc').textContent = formatFreq(state.fc);
+        document.getElementById('valT').textContent = state.T_us.toFixed(1) + ' µs';
+        document.getElementById('kpiFc').textContent = formatFreq(state.fc);
+        document.getElementById('kpiTau').textContent = formatTimeUs(tau_us);
+        document.getElementById('kpiTr').textContent = formatTimeUs(tr_us);
+        document.getElementById('kpiPeak').textContent = (peak * 100).toFixed(1) + '%';
+        document.getElementById('kpiFwhm').textContent = formatTimeUs(fwhm);
+        document.getElementById('kpiSnr').textContent = state.noiseEnabled
+          ? (peak / Math.max(1e-6, noiseRms)).toFixed(1)
+          : '∞ (无噪声)';
+
+        const cvSandbox = document.getElementById('cv-sandbox');
+        const sb = setupCanvas(cvSandbox);
+        drawWaveformPlot(sb.ctx, sb.w, sb.h, {
+          t0, tMax, T_us: state.T_us,
+          curves: [{ fc: state.fc, color: getCssVar('--accent'), lineWidth: 2.5, seed: 777 }],
+          showYLabel: true,
+          showXLabel: true,
+          hoverX: state.hoverX
+        });
+
+        // Section 3: Analysis Charts
+        renderRecoveryChart();
+        renderFrequencyChart();
+
+        // Section 4: Dynamic Reference Table
+        const tbody = document.getElementById('refTableBody');
+        tbody.innerHTML = PRESET_BWS.map((p) => {
+          const tau = 1e6 / (2 * Math.PI * p.fc);
+          const tr = calcRiseTimeUs(p.fc, state.filterModel);
+          const { peak: pk, fwhm: fw } = analyzePulse(state.T_us, p.fc, state.filterModel);
+          const v = getVerdict(pk, tr, state.T_us);
+          return `
+            <tr>
+              <td><span class="color-dot" style="display:inline-block;background:var(${p.cssVar});margin-right:8px;"></span><strong>${p.label}</strong></td>
+              <td class="mono">${formatTimeUs(tau)}</td>
+              <td class="mono">${formatTimeUs(tr)}</td>
+              <td class="mono"><strong>${(pk * 100).toFixed(1)}%</strong></td>
+              <td class="mono">${formatTimeUs(fw)}</td>
+              <td class="mono">${(fw / state.T_us).toFixed(2)}×</td>
+              <td><span class="badge ${v.cls}">${v.text}</span></td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      /* ========================================================================
+         8. High-Resolution PNG Export
+         ======================================================================== */
+      function exportComparisonPNG() {
+        const expCanvas = document.createElement('canvas');
+        const W = 1400, H = 920;
+        expCanvas.width = W;
+        expCanvas.height = H;
+        const ctx = expCanvas.getContext('2d');
+
+        const bg = getCssVar('--bg-card');
+        const textPrimary = getCssVar('--text-primary');
+        const textSecondary = getCssVar('--text-secondary');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Title
+        ctx.fillStyle = textPrimary;
+        ctx.font = 'bold 24px ' + getCssVar('--font-sans');
+        ctx.fillText(`纳米孔电流阻塞脉冲 · 四档电路带宽响应对比 (T = ${state.T_us.toFixed(1)} µs)`, 40, 48);
+
+        ctx.fillStyle = textSecondary;
+        ctx.font = '15px ' + getCssVar('--font-sans');
+        const modelStr = state.filterModel === 'bw2' ? '2阶 Butterworth 低通' : '1阶 RC 低通';
+        ctx.fillText(`模型：${modelStr}  |  上升时间 t_r ≈ 0.35 / f_c  |  虚线为理想矩形脉冲`, 40, 76);
+
+        const { t0, tMax } = getTimeWindowRange();
+        const cellW = 640, cellH = 365;
+        const startX = 40, startY = 105, gapX = 40, gapY = 40;
+
+        PRESET_BWS.forEach((p, i) => {
+          const col = i % 2;
+          const row = Math.floor(i / 2);
+          const ox = startX + col * (cellW + gapX);
+          const oy = startY + row * (cellH + gapY);
+
+          const tr = calcRiseTimeUs(p.fc, state.filterModel);
+          const { peak } = analyzePulse(state.T_us, p.fc, state.filterModel);
+          const v = getVerdict(peak, tr, state.T_us);
+
+          ctx.save();
+          ctx.translate(ox, oy);
+          ctx.fillStyle = textPrimary;
+          ctx.font = 'bold 17px ' + getCssVar('--font-sans');
+          ctx.fillText(`${p.label}  —  ${v.text}`, 0, 18);
+          ctx.fillStyle = textSecondary;
+          ctx.font = '14px ' + getCssVar('--font-mono');
+          ctx.fillText(`t_r = ${formatTimeUs(tr)} | 峰值还原 ${(peak * 100).toFixed(1)}%`, 320, 18);
+
+          ctx.translate(0, 30);
+          drawWaveformPlot(ctx, cellW, cellH - 30, {
+            t0, tMax, T_us: state.T_us,
+            curves: [{ fc: p.fc, color: getCssVar(p.cssVar), lineWidth: 2.6, seed: 100 + i * 17 }],
+            showYLabel: true,
+            showXLabel: true
+          });
+          ctx.restore();
+        });
+
+        const link = document.createElement('a');
+        link.download = `nanopore_bandwidth_T${state.T_us}us.png`;
+        link.href = expCanvas.toDataURL('image/png');
+        link.click();
+
+        const toast = document.getElementById('toast');
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 2200);
+      }
+
+      /* ========================================================================
+         9. Event Listeners & Initialization
+         ======================================================================== */
+      function bindSegmented(containerId, onSelect) {
+        const el = document.getElementById(containerId);
+        el.addEventListener('click', (e) => {
+          const btn = e.target.closest('button');
+          if (!btn) return;
+          el.querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          onSelect(btn.dataset.val);
+          renderAll();
+        });
+      }
+
+      bindSegmented('segPolarity', (v) => { state.polarity = v; });
+      bindSegmented('segFilter', (v) => { state.filterModel = v; });
+      bindSegmented('segNoiseType', (v) => { state.noiseType = v; });
+      bindSegmented('segTimeWin', (v) => { state.timeWindow = v; });
+      bindSegmented('segViewMode', (v) => {
+        state.viewMode = v;
+        document.getElementById('viewGrid').classList.toggle('hidden', v !== 'grid');
+        document.getElementById('viewOverlay').classList.toggle('active', v === 'overlay');
+      });
+
+      // Theme toggle
+      const btnTheme = document.getElementById('btnTheme');
+      btnTheme.addEventListener('click', () => {
+        state.theme = state.theme === 'light' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', state.theme);
+        btnTheme.textContent = state.theme === 'light' ? '🌗 深色模式' : '☀️ 浅色模式';
+        renderAll();
+      });
+
+      // Export PNG
+      document.getElementById('btnExport').addEventListener('click', exportComparisonPNG);
+
+      // Noise controls
+      const chkNoise = document.getElementById('chkNoise');
+      const noiseControls = document.getElementById('noiseControls');
+      chkNoise.addEventListener('change', () => {
+        state.noiseEnabled = chkNoise.checked;
+        noiseControls.classList.toggle('visible', state.noiseEnabled);
+        renderAll();
+      });
+
+      const sliderNoise = document.getElementById('sliderNoise');
+      sliderNoise.addEventListener('input', () => {
+        state.noiseScale = parseFloat(sliderNoise.value);
+        document.getElementById('valNoise').textContent = state.noiseScale.toFixed(1) + '×';
+        renderAll();
+      });
+
+      // Sandbox Bandwidth slider & presets
+      const sliderFc = document.getElementById('sliderFc');
+      const fcPresets = document.getElementById('fcPresets');
+      sliderFc.addEventListener('input', () => {
+        state.fc = Math.pow(10, parseFloat(sliderFc.value));
+        fcPresets.querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+        renderAll();
+      });
+
+      fcPresets.addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        state.fc = parseFloat(btn.dataset.fc);
+        sliderFc.value = Math.log10(state.fc).toFixed(4);
+        fcPresets.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
+        renderAll();
+      });
+
+      // Sandbox Pulse Duration slider & presets
+      const sliderT = document.getElementById('sliderT');
+      const tPresets = document.getElementById('tPresets');
+      sliderT.addEventListener('input', () => {
+        state.T_us = parseFloat(sliderT.value);
+        tPresets.querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+        renderAll();
+      });
+
+      tPresets.addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        state.T_us = parseFloat(btn.dataset.t);
+        sliderT.value = state.T_us;
+        tPresets.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
+        renderAll();
+      });
+
+      // Sandbox Interactive Crosshair (Mouse & Touch)
+      const cvSandbox = document.getElementById('cv-sandbox');
+      function updateHover(clientX) {
+        const rect = cvSandbox.getBoundingClientRect();
+        state.hoverX = clientX - rect.left;
+        renderAll();
+      }
+      cvSandbox.addEventListener('mousemove', (e) => updateHover(e.clientX));
+      cvSandbox.addEventListener('mouseleave', () => { state.hoverX = null; renderAll(); });
+      cvSandbox.addEventListener('touchstart', (e) => {
+        if (e.touches.length) updateHover(e.touches[0].clientX);
+      }, { passive: true });
+      cvSandbox.addEventListener('touchmove', (e) => {
+        if (e.touches.length) updateHover(e.touches[0].clientX);
+      }, { passive: true });
+      cvSandbox.addEventListener('touchend', () => { state.hoverX = null; renderAll(); });
+
+      // Responsive ResizeObserver
+      const ro = new ResizeObserver(() => renderAll());
+      ro.observe(document.querySelector('.container'));
+
+      // Initial Render
+      window.addEventListener('load', renderAll);
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
