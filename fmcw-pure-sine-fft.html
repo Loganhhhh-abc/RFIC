@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>一条纯正弦波做 FFT 长什么样</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; background: transparent;
+    color: var(--foreground, #171717);
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
+    font-size: 13px; line-height: 1.5;
+  }
+  .panel {
+    background: var(--card, #ffffff);
+    color: var(--card-foreground, #171717);
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: var(--radius, 10px);
+    padding: 16px;
+  }
+  .title { font-weight: 600; font-size: 14px; margin-bottom: 10px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .btns button {
+    border: 1px solid var(--border, #d4d4d8);
+    background: var(--background, #fff);
+    color: var(--foreground, #171717);
+    border-radius: 7px; padding: 6px 10px; font-size: 12px; cursor: pointer; font-family: inherit;
+  }
+  .btns button:hover { background: var(--accent, #f4f4f5); color: var(--accent-foreground, #171717); }
+  .btns button.active {
+    background: var(--primary, #2563eb); color: var(--primary-foreground, #fff);
+    border-color: var(--primary, #2563eb); font-weight: 600;
+  }
+  .box {
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: 8px; padding: 10px 12px;
+    background: var(--background, #fff); margin-bottom: 10px;
+  }
+  .box:last-child { margin-bottom: 0; }
+  .lbl {
+    font-size: 11.5px; font-weight: 600; margin-bottom: 4px;
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+  }
+  .lbl small { font-weight: 400; color: var(--muted-foreground, #71717a); }
+  svg { width: 100%; height: auto; display: block; }
+  .note {
+    margin-top: 8px; font-size: 12px; padding: 8px 10px; border-radius: 7px;
+    background: var(--muted, #f4f4f5);
+  }
+</style>
+<style data-standalone=1>body{max-width:780px;margin:20px auto;padding:0 16px;background:var(--background,#f8fafc);}</style>
+</head>
+<body>
+<div class="panel">
+  <div class="title">一条纯 10 kHz 正弦波做 FFT：为什么「剪越短，山越胖」？</div>
+
+  <div class="btns">
+    <button id="b-inf" type="button">理想无限长（一根针）</button>
+    <button id="b-25" type="button">只剪 0.25 ms（很胖）</button>
+    <button id="b-50" type="button" class="active">只剪 0.50 ms（变瘦）</button>
+    <button id="b-100" type="button">只剪 1.00 ms（更尖）</button>
+  </div>
+
+  <div class="box">
+    <div class="lbl">
+      <span>① 时域（示波器看到的纯 10 kHz 正弦波）</span>
+      <small id="t-sub">灰框 = 我们剪下来喂给 FFT 的那一段（长度 0.50 ms）</small>
+    </div>
+    <svg id="svg-t" viewBox="0 0 680 86"></svg>
+  </div>
+
+  <div class="box">
+    <div class="lbl">
+      <span>② 频域（FFT 吐出来的频谱图：横轴频率 kHz，纵轴强弱）</span>
+      <small id="f-sub">山第一次掉到 0（红点）：10 ± 2.0 kHz</small>
+    </div>
+    <svg id="svg-f" viewBox="0 0 680 148"></svg>
+  </div>
+
+  <div class="note" id="note">
+    纯 10 kHz 正弦波明明只有 1 个频率，但因为只剪了 <b>0.50 ms</b> 一段，FFT 出来的不是一根针，而是<b>一座主峰 + 两边小波包（sinc 形状）</b>；第一次掉到 0 的地方离峰顶正好 <b>1 / 0.50 ms = 2.0 kHz</b>（也就是 <b>8 kHz</b> 和 <b>12 kHz</b>）。
+  </div>
+</div>
+
+<script>
+(function() {
+  const F0 = 10; // kHz
+  let mode = '50'; // 'inf', '25', '50', '100'
+  const $ = id => document.getElementById(id);
+  const cssVar = (n, fb) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || fb;
+
+  function sinc(x) {
+    if (Math.abs(x) < 1e-9) return 1;
+    return Math.sin(Math.PI * x) / (Math.PI * x);
+  }
+
+  function render() {
+    const isInf = mode === 'inf';
+    const tcMs = isInf ? 999 : Number(mode) / 100; // 0.25, 0.50, 1.00
+    const dfZero = isInf ? 0 : 1 / tcMs; // kHz
+
+    const c1 = cssVar('--chart-1', '#2563eb');
+    const c2 = '#dc2626';
+    const muted = cssVar('--muted-foreground', '#71717a');
+    const border = cssVar('--border', '#e5e7eb');
+    const fg = cssVar('--foreground', '#171717');
+
+    // Time domain: show fixed 1.2 ms window [-0.6, +0.6]
+    const W = 680, L = 36, R = 18, pw = W - L - R;
+    const tHalfMax = 0.6;
+    const xT = t => L + ((t + tHalfMax) / (2 * tHalfMax)) * pw;
+    const yT = v => 42 - v * 26;
+
+    let waveFull = '', waveKeep = '';
+    const N = 480;
+    for (let i = 0; i <= N; i++) {
+      const t = -tHalfMax + (i / N) * (2 * tHalfMax);
+      const v = Math.cos(2 * Math.PI * F0 * t);
+      waveFull += (i === 0 ? 'M' : 'L') + `${xT(t).toFixed(1)},${yT(v).toFixed(1)}`;
+    }
+
+    let tHtml = `<line x1="${L}" y1="42" x2="${L+pw}" y2="42" stroke="${border}"/>`;
+    if (isInf) {
+      tHtml += `<rect x="${L}" y="10" width="${pw}" height="64" rx="4" fill="${c1}" fill-opacity="0.08" stroke="${c1}" stroke-dasharray="4 3"/>`;
+      tHtml += `<path d="${waveFull}" fill="none" stroke="${c1}" stroke-width="1.8"/>`;
+      tHtml += `<text x="${L+6}" y="22" font-size="10" fill="${c1}">← 无限延伸，没有剪断 →</text>`;
+    } else {
+      const x1 = xT(-tcMs / 2), x2 = xT(tcMs / 2);
+      tHtml += `<path d="${waveFull}" fill="none" stroke="${muted}" stroke-opacity="0.28" stroke-width="1.2"/>`;
+      tHtml += `<rect x="${x1.toFixed(1)}" y="10" width="${(x2-x1).toFixed(1)}" height="64" rx="3" fill="${c1}" fill-opacity="0.09" stroke="${c1}" stroke-width="1.2"/>`;
+      for (let i = 0; i <= 300; i++) {
+        const t = -tcMs / 2 + (i / 300) * tcMs;
+        const v = Math.cos(2 * Math.PI * F0 * t);
+        waveKeep += (i === 0 ? 'M' : 'L') + `${xT(t).toFixed(1)},${yT(v).toFixed(1)}`;
+      }
+      tHtml += `<path d="${waveKeep}" fill="none" stroke="${c1}" stroke-width="2"/>`;
+      tHtml += `<text x="${(x1+x2)/2}" y="82" font-size="10" fill="${c1}" text-anchor="middle" font-weight="600">截取 T_c = ${tcMs.toFixed(2)} ms</text>`;
+    }
+    $('svg-t').innerHTML = tHtml;
+
+    // Frequency domain: 2 kHz to 18 kHz
+    const fMin = 2, fMax = 18, yBase = 122, yPeak = 22;
+    const xF = f => L + ((f - fMin) / (fMax - fMin)) * pw;
+    const yF = mag => yBase - mag * (yBase - yPeak);
+
+    let fHtml = `<line x1="${L}" y1="${yBase}" x2="${L+pw}" y2="${yBase}" stroke="${border}" stroke-width="1.5"/>`;
+    [2,4,6,8,10,12,14,16,18].forEach(f => {
+      const tx = xF(f);
+      fHtml += `<line x1="${tx}" y1="${yBase}" x2="${tx}" y2="${yBase+4}" stroke="${muted}"/>`;
+      fHtml += `<text x="${tx}" y="${yBase+17}" font-size="10" fill="${f===10?fg:muted}" font-weight="${f===10?700:400}" text-anchor="middle" font-family="ui-monospace, monospace">${f}k</text>`;
+    });
+
+    if (isInf) {
+      const x10 = xF(10);
+      fHtml += `<line x1="${x10}" y1="${yBase}" x2="${x10}" y2="${yPeak}" stroke="${c1}" stroke-width="3"/>`;
+      fHtml += `<circle cx="${x10}" cy="${yPeak}" r="4" fill="${c1}"/>`;
+      fHtml += `<text x="${x10 + 10}" y="${yPeak + 6}" font-size="11" fill="${c1}" font-weight="600">只有 10 kHz 有值 = 1，其他频率全 = 0！</text>`;
+      $('t-sub').textContent = '如果这条波永远不停、无限长……';
+      $('f-sub').textContent = '频谱是理想的一根针（宽度 = 0）';
+      $('note').innerHTML = '记住这个起点：<b>无限长的纯正弦波做 FFT，结果就是一根细针</b>。现实里不可能永远录下去，只要“咔嚓”剪出一小段，下面就会变胖。';
+    } else {
+      let specPath = '', fillPath = `M${L},${yBase}`;
+      const M = 400;
+      for (let i = 0; i <= M; i++) {
+        const f = fMin + (i / M) * (fMax - fMin);
+        const mag = Math.abs(sinc((f - F0) * tcMs));
+        const x = xF(f).toFixed(1), y = yF(mag).toFixed(1);
+        specPath += (i === 0 ? 'M' : 'L') + `${x},${y}`;
+        fillPath += ` L${x},${y}`;
+      }
+      fillPath += ` L${L+pw},${yBase} Z`;
+      fHtml += `<path d="${fillPath}" fill="${c1}" fill-opacity="0.16"/>`;
+      fHtml += `<path d="${specPath}" fill="none" stroke="${c1}" stroke-width="2"/>`;
+
+      const zL = F0 - dfZero, zR = F0 + dfZero;
+      if (zL >= fMin) {
+        fHtml += `<circle cx="${xF(zL)}" cy="${yBase}" r="4.5" fill="${c2}"/>`;
+      }
+      if (zR <= fMax) {
+        fHtml += `<circle cx="${xF(zR)}" cy="${yBase}" r="4.5" fill="${c2}"/>`;
+        fHtml += `<line x1="${xF(F0)}" y1="42" x2="${xF(zR)}" y2="42" stroke="${c2}" stroke-dasharray="3 2"/>`;
+        fHtml += `<text x="${(xF(F0)+xF(zR))/2}" y="37" font-size="10.5" fill="${c2}" text-anchor="middle" font-weight="600">1/T_c = ${dfZero.toFixed(1)} kHz</text>`;
+      }
+      fHtml += `<line x1="${xF(F0)}" y1="${yBase}" x2="${xF(F0)}" y2="${yPeak}" stroke="${muted}" stroke-dasharray="2 2"/>`;
+      fHtml += `<text x="${xF(F0)}" y="${yPeak - 6}" font-size="10" fill="${fg}" text-anchor="middle" font-weight="600">10 kHz 峰顶</text>`;
+
+      $('t-sub').textContent = `灰框 = 剪下来喂给 FFT 的那一段（长度 ${tcMs.toFixed(2)} ms）`;
+      $('f-sub').textContent = `第一零点（红点）：10 ± ${dfZero.toFixed(1)} kHz`;
+      $('note').innerHTML = `只剪 <b>${tcMs.toFixed(2)} ms</b> 时，那根针变胖成 <b>主峰 + 小波包（sinc 形状）</b>；第一次掉到 0（红点）离峰顶正好 <b>1 / ${tcMs.toFixed(2)} ms = ${dfZero.toFixed(1)} kHz</b>。把上面按钮从 0.25 → 0.50 → 1.00 点过去，就能看到山越来越尖！`;
+    }
+    $('svg-f').innerHTML = fHtml;
+
+    ['inf','25','50','100'].forEach(k => $('b-' + k).classList.toggle('active', mode === k));
+  }
+
+  ['inf','25','50','100'].forEach(k => {
+    $('b-' + k).addEventListener('click', () => { mode = k; render(); });
+  });
+  render();
+})();
+</script>
+</body>
+</html>
