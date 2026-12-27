@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tc 权衡交互图</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--foreground, #171717);
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .panel {
+    background: var(--card, #ffffff);
+    color: var(--card-foreground, #171717);
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: var(--radius, 10px);
+    padding: 16px;
+  }
+  .top-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .title {
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--foreground, #171717);
+  }
+  .seg {
+    display: inline-flex;
+    background: var(--muted, #f3f4f6);
+    border-radius: 7px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .seg button {
+    border: 0;
+    background: transparent;
+    color: var(--muted-foreground, #52525b);
+    padding: 4px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 12px;
+    font-family: inherit;
+    transition: background .15s, color .15s;
+  }
+  .seg button.active {
+    background: var(--card, #ffffff);
+    color: var(--foreground, #171717);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    font-weight: 600;
+  }
+  .slider-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--muted, #f4f4f5);
+    border-radius: 8px;
+    margin-bottom: 12px;
+  }
+  .tc-readout {
+    min-width: 112px;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--foreground, #171717);
+  }
+  .tc-readout span {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted-foreground, #71717a);
+    display: block;
+  }
+  input[type="range"] {
+    flex: 1 1 200px;
+    accent-color: var(--primary, #2563eb);
+    cursor: pointer;
+  }
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .presets button {
+    border: 1px solid var(--border, #d4d4d8);
+    background: var(--card, #ffffff);
+    color: var(--foreground, #171717);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 11px;
+    cursor: pointer;
+    font-family: var(--font-mono, ui-monospace, monospace);
+  }
+  .presets button:hover {
+    background: var(--accent, #f4f4f5);
+    color: var(--accent-foreground, #171717);
+  }
+  .presets button.cur {
+    border-color: var(--primary, #2563eb);
+    color: var(--primary, #2563eb);
+    font-weight: 600;
+  }
+  .grid4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  @media (max-width: 640px) {
+    .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .kpi {
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: var(--background, #ffffff);
+  }
+  .kpi-label {
+    font-size: 11px;
+    color: var(--muted-foreground, #71717a);
+    margin-bottom: 2px;
+  }
+  .kpi-val {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--foreground, #171717);
+  }
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--muted-foreground, #71717a);
+    margin-top: 2px;
+  }
+  .badge {
+    display: inline-block;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    vertical-align: middle;
+    margin-left: 3px;
+  }
+  .ok { background: rgba(16, 185, 129, 0.16); color: #059669; }
+  .warn { background: rgba(245, 158, 11, 0.18); color: #b45309; }
+  .bad { background: rgba(239, 68, 68, 0.16); color: #dc2626; }
+  .chart-card {
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: var(--background, #ffffff);
+    margin-bottom: 10px;
+  }
+  .chart-card:last-child { margin-bottom: 0; }
+  .chart-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--foreground, #171717);
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chart-title small {
+    font-weight: 400;
+    color: var(--muted-foreground, #71717a);
+    font-size: 11px;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  .foot {
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--muted-foreground, #71717a);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .idle-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted-foreground, #71717a);
+  }
+  .idle-row input { width: 80px; }
+</style>
+<style data-standalone=1>body{max-width:780px;margin:20px auto;padding:0 16px;background:var(--background,#f8fafc);}</style>
+</head>
+<body>
+<div class="panel">
+  <div class="top-row">
+    <div class="title">拖动 T<sub>c</sub> 看清「两头夹逼」窗口</div>
+    <div class="seg" role="tablist">
+      <button id="m-base" class="active" type="button">1T1R 基线 (3 GHz / 59 GHz)</button>
+      <button id="m-plana" type="button">方案 A + 4TX FDM (4 GHz / 60.5 GHz)</button>
+    </div>
+  </div>
+
+  <div class="slider-box">
+    <div class="tc-readout"><span id="tc-label">单 Chirp 时长 T<sub>c</sub></span><b id="tc-val">500 μs</b></div>
+    <input id="tc-slider" type="range" min="0" max="1000" value="699">
+    <div class="presets">
+      <button type="button" data-tc="40">40 μs</button>
+      <button type="button" data-tc="100">100 μs</button>
+      <button type="button" data-tc="500" class="cur">500 μs</button>
+      <button type="button" data-tc="1500">1.5 ms</button>
+    </div>
+  </div>
+
+  <div class="grid4">
+    <div class="kpi">
+      <div class="kpi-label">最大不模糊速度 v<sub>max</sub></div>
+      <div class="kpi-val"><span id="k-vmax">2.54</span> m/s <span id="b-vmax" class="badge ok">步行够用</span></div>
+      <div class="kpi-sub" id="k-vmax-sub">按 T<sub>r</sub> = T<sub>c</sub> + 0 μs 算</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">10 m 拍频 / 所需中频上限</div>
+      <div class="kpi-val"><span id="k-if">0.40</span> MHz <span id="b-if" class="badge ok">ADC 轻松</span></div>
+      <div class="kpi-sub" id="k-if-sub">建议实采样 ≥ 1 MSPS</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">0.5 m 最低有效中频</div>
+      <div class="kpi-val"><span id="k-fmin">20.0</span> kHz <span id="b-fmin" class="badge warn">贴近 1/f</span></div>
+      <div class="kpi-sub" id="k-fmin-sub">无 FDM，需注意直流失调</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">单 Chirp RBW / SNR 变化</div>
+      <div class="kpi-val"><span id="k-rbw">2.00</span> kHz</div>
+      <div class="kpi-sub" id="k-snr">相对 500 μs：<b>0.0 dB</b></div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-title">
+      <span>① T<sub>c</sub> 可行窗口（对数横轴：20 μs → 2500 μs）</span>
+      <small id="win-summary">左红：中频太宽　｜　右红：v<sub>max</sub> &lt; 1.5 m/s 易折叠</small>
+    </div>
+    <svg id="svg-win" viewBox="0 0 680 96"></svg>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-title">
+      <span>② 中频频谱位置（0.5 m ～ 10 m 目标回波落在哪）</span>
+      <small id="spec-summary">阴影区：低频 1/f 噪声与 DC 失调风险区</small>
+    </div>
+    <svg id="svg-spec" viewBox="0 0 680 120"></svg>
+  </div>
+
+  <div class="foot">
+    <span>注：假定总帧时长固定且无回扫损耗时，N<sub>c</sub> 随 T<sub>c</sub> 反比变化，相干积累总 SNR 基本不变。</span>
+    <span class="idle-row">加上回扫空闲 T<sub>idle</sub>：<b id="idle-val">0 μs</b><input id="idle-slider" type="range" min="0" max="200" step="10" value="0"></span>
+  </div>
+</div>
+
+<script>
+(function() {
+  const C = 3e8;
+  const TC_MIN = 20, TC_MAX = 2500;
+  const MODES = {
+    base: {
+      name: '1T1R 基线',
+      B: 3e9,
+      fc: 59e9,
+      fdm: false,
+      ifLimitMHz: 5,
+      vReq: 1.5,
+      txCount: 1
+    },
+    plana: {
+      name: '方案 A + 4TX FDM',
+      B: 4e9,
+      fc: 60.5e9,
+      fdm: true,
+      ifLimitMHz: 5,
+      vReq: 1.5,
+      txCount: 4
+    }
+  };
+
+  let modeKey = 'base';
+  let tcUs = 500;
+  let idleUs = 0;
+
+  const $ = id => document.getElementById(id);
+  const sliderToTc = v => TC_MIN * Math.pow(TC_MAX / TC_MIN, v / 1000);
+  const tcToSlider = tc => Math.round(1000 * Math.log(tc / TC_MIN) / Math.log(TC_MAX / TC_MIN));
+  const cssVar = (name, fb) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fb;
+
+  function calc(tc, idle, m) {
+    const Tc = tc * 1e-6;
+    const Tr = (tc + idle) * 1e-6;
+    const S = m.B / Tc;
+    const lambda = C / m.fc;
+    const vmax = lambda / (4 * Tr);
+    const fb05 = (2 * S * 0.5) / C; // Hz
+    const fb10 = (2 * S * 10) / C;  // Hz
+    const rbw = 1 / Tc;
+    const snrRel = 10 * Math.log10(tc / 500);
+    // For 4TX FDM: at least 1 MHz spacing, or ceil(fb10*1.2) to avoid overlap between TX channels
+    const fdmStepHz = m.fdm ? Math.max(1e6, Math.ceil((fb10 * 1.25) / 0.5e6) * 0.5e6) : 0;
+    const fdmStartHz = m.fdm ? fdmStepHz : 0; // TX1 starts at 1*step (1 MHz when fb10=0.53 MHz)
+    const ifMaxHz = m.fdm ? (fdmStepHz * m.txCount + fb10) : fb10;
+    const fMinHz = m.fdm ? (fdmStartHz + fb05) : fb05;
+    const adcMsps = ifMaxHz / 1e6 * 2.2; // practical real-ADC rule of thumb
+    return { S, lambda, vmax, fb05, fb10, rbw, snrRel, fdmStepHz, fdmStartHz, ifMaxHz, fMinHz, adcMsps, TrUs: tc + idle };
+  }
+
+  function fmtFreq(hz) {
+    if (hz >= 1e6) return (hz / 1e6).toFixed(2) + ' MHz';
+    return (hz / 1e3).toFixed(1) + ' kHz';
+  }
+
+  function renderWindow(m, idle) {
+    const svg = $('svg-win');
+    const W = 680, H = 96, L = 36, R = 24, barY = 34, barH = 22;
+    const pw = W - L - R;
+    const xOf = tc => L + pw * (Math.log(tc / TC_MIN) / Math.log(TC_MAX / TC_MIN));
+
+    // Find left limit (IF <= ifLimitMHz) and right limit (vmax >= vReq)
+    let tcLeft = TC_MIN, tcRight = TC_MAX;
+    const steps = 400;
+    for (let i = 0; i <= steps; i++) {
+      const t = sliderToTc(i / steps * 1000);
+      const r = calc(t, idle, m);
+      if (r.ifMaxHz / 1e6 > m.ifLimitMHz) tcLeft = t;
+    }
+    tcRight = TC_MIN;
+    for (let i = 0; i <= steps; i++) {
+      const t = sliderToTc(i / steps * 1000);
+      const r = calc(t, idle, m);
+      if (r.vmax >= m.vReq) tcRight = t;
+    }
+    if (tcLeft >= tcRight) tcLeft = Math.min(tcLeft, tcRight);
+
+    const fg = cssVar('--foreground', '#171717');
+    const muted = cssVar('--muted-foreground', '#71717a');
+    const border = cssVar('--border', '#e5e7eb');
+    const c1 = cssVar('--chart-1', '#2563eb');
+    const cOk = '#10b981';
+    const cBad = '#ef4444';
+
+    const ticks = [20, 40, 100, 200, 500, 1000, 2000];
+    const xLeft = Math.max(L, Math.min(L + pw, xOf(tcLeft)));
+    const xRight = Math.max(L, Math.min(L + pw, xOf(tcRight)));
+    const xCur = xOf(tcUs);
+
+    let html = '';
+    // Background bar (bad left / ok mid / bad right)
+    html += `<rect x="${L}" y="${barY}" width="${Math.max(0, xLeft - L)}" height="${barH}" rx="4" fill="${cBad}" fill-opacity="0.24"/>`;
+    if (xRight > xLeft) {
+      html += `<rect x="${xLeft}" y="${barY}" width="${xRight - xLeft}" height="${barH}" fill="${cOk}" fill-opacity="0.28"/>`;
+    }
+    html += `<rect x="${xRight}" y="${barY}" width="${Math.max(0, L + pw - xRight)}" height="${barH}" rx="4" fill="${cBad}" fill-opacity="0.24"/>`;
+    html += `<rect x="${L}" y="${barY}" width="${pw}" height="${barH}" rx="4" fill="none" stroke="${border}"/>`;
+
+    // Zone labels
+    if (xLeft - L > 65) {
+      html += `<text x="${(L + xLeft)/2}" y="${barY + 15}" font-size="10.5" fill="#dc2626" text-anchor="middle" font-weight="600">太短：中频太宽</text>`;
+    }
+    if (xRight - xLeft > 80) {
+      html += `<text x="${(xLeft + xRight)/2}" y="${barY + 15}" font-size="10.5" fill="#047857" text-anchor="middle" font-weight="600">可行窗口 (${Math.round(tcLeft)}–${Math.round(tcRight)} μs)</text>`;
+    }
+    if (L + pw - xRight > 75) {
+      html += `<text x="${(xRight + L + pw)/2}" y="${barY + 15}" font-size="10.5" fill="#dc2626" text-anchor="middle" font-weight="600">太长：测速折叠</text>`;
+    }
+
+    // 500 us reference dashed marker
+    const x500 = xOf(500);
+    html += `<line x1="${x500}" y1="${barY - 8}" x2="${x500}" y2="${barY + barH + 4}" stroke="${muted}" stroke-dasharray="3 2" stroke-width="1"/>`;
+    html += `<text x="${x500}" y="${barY - 12}" font-size="10" fill="${muted}" text-anchor="middle">基线 500 μs</text>`;
+
+    // Current Tc cursor
+    html += `<line x1="${xCur}" y1="${barY - 5}" x2="${xCur}" y2="${barY + barH + 6}" stroke="${c1}" stroke-width="2.5"/>`;
+    html += `<circle cx="${xCur}" cy="${barY + barH/2}" r="5" fill="${c1}" stroke="#ffffff" stroke-width="1.5"/>`;
+
+    // Ticks
+    ticks.forEach(t => {
+      const tx = xOf(t);
+      const lbl = t >= 1000 ? (t/1000) + ' ms' : t + ' μs';
+      html += `<line x1="${tx}" y1="${barY + barH}" x2="${tx}" y2="${barY + barH + 5}" stroke="${muted}" stroke-width="1"/>`;
+      html += `<text x="${tx}" y="${barY + barH + 18}" font-size="10" fill="${muted}" text-anchor="middle" font-family="ui-monospace, monospace">${lbl}</text>`;
+    });
+
+    svg.innerHTML = html;
+  }
+
+  function renderSpec(m, r) {
+    const svg = $('svg-spec');
+    const W = 680, H = 120, L = 36, R = 24, axY = 74;
+    const pw = W - L - R;
+    const fMinAxis = 1e3, fMaxAxis = 60e6;
+    const xOf = f => {
+      const fc = Math.max(fMinAxis, Math.min(fMaxAxis, f));
+      return L + pw * (Math.log10(fc / fMinAxis) / Math.log10(fMaxAxis / fMinAxis));
+    };
+
+    const fg = cssVar('--foreground', '#171717');
+    const muted = cssVar('--muted-foreground', '#71717a');
+    const border = cssVar('--border', '#e5e7eb');
+    const colors = [
+      cssVar('--chart-1', '#2563eb'),
+      cssVar('--chart-2', '#0d9488'),
+      cssVar('--chart-3', '#d97706'),
+      cssVar('--chart-4', '#7c3aed')
+    ];
+
+    let html = '';
+    // 1/f noise risk zone: < 100 kHz
+    const x100k = xOf(100e3);
+    html += `<rect x="${L}" y="18" width="${x100k - L}" height="${axY - 18}" fill="#f59e0b" fill-opacity="0.14"/>`;
+    html += `<text x="${(L + x100k)/2}" y="32" font-size="10" fill="#b45309" text-anchor="middle" font-weight="600">1/f 噪声 / DC 风险区</text>`;
+
+    // 5 MHz typical low-power ADC IF ceiling
+    const x5M = xOf(5e6);
+    html += `<line x1="${x5M}" y1="14" x2="${x5M}" y2="${axY + 4}" stroke="#ef4444" stroke-dasharray="4 3" stroke-width="1.2"/>`;
+    html += `<text x="${x5M}" y="12" font-size="10" fill="#dc2626" text-anchor="middle">10 MSPS 低功耗线 (≈5 MHz)</text>`;
+
+    // Baseline axis
+    html += `<line x1="${L}" y1="${axY}" x2="${L + pw}" y2="${axY}" stroke="${border}" stroke-width="1.5"/>`;
+
+    // Bands
+    if (!m.fdm) {
+      const x1 = xOf(r.fb05), x2 = xOf(r.fb10);
+      html += `<rect x="${x1}" y="42" width="${Math.max(4, x2 - x1)}" height="28" rx="4" fill="${colors[0]}" fill-opacity="0.32" stroke="${colors[0]}" stroke-width="1.5"/>`;
+      html += `<text x="${(x1+x2)/2}" y="60" font-size="10.5" fill="${fg}" text-anchor="middle" font-weight="600">0.5–10 m 回波带</text>`;
+      html += `<text x="${x1}" y="39" font-size="9.5" fill="${colors[0]}" text-anchor="middle" font-family="ui-monospace, monospace">${fmtFreq(r.fb05)}</text>`;
+      html += `<text x="${x2}" y="39" font-size="9.5" fill="${colors[0]}" text-anchor="middle" font-family="ui-monospace, monospace">${fmtFreq(r.fb10)}</text>`;
+    } else {
+      for (let i = 0; i < 4; i++) {
+        const fStart = r.fdmStepHz * (i + 1) + r.fb05;
+        const fEnd = r.fdmStepHz * (i + 1) + r.fb10;
+        const x1 = xOf(fStart), x2 = xOf(fEnd);
+        const col = colors[i];
+        const barW = Math.max(4, x2 - x1);
+        html += `<rect x="${x1}" y="44" width="${barW}" height="26" rx="3" fill="${col}" fill-opacity="0.30" stroke="${col}" stroke-width="1.3"/>`;
+        if (barW > 22) {
+          html += `<text x="${x1 + barW/2}" y="60" font-size="9.5" fill="${fg}" text-anchor="middle" font-weight="600">TX${i+1}</text>`;
+        } else {
+          html += `<text x="${x1 + barW/2}" y="39" font-size="9" fill="${col}" text-anchor="middle">T${i+1}</text>`;
+        }
+      }
+      // Show original baseband 0.5-10m ghost band
+      const xg1 = xOf(r.fb05), xg2 = xOf(r.fb10);
+      html += `<rect x="${xg1}" y="58" width="${Math.max(3, xg2 - xg1)}" height="12" rx="2" fill="${muted}" fill-opacity="0.20" stroke="${muted}" stroke-dasharray="2 2"/>`;
+      html += `<text x="${(xg1+xg2)/2}" y="54" font-size="9" fill="${muted}" text-anchor="middle">搬移前</text>`;
+      // Max IF label
+      const xm = xOf(r.ifMaxHz);
+      html += `<text x="${Math.min(xm, L + pw - 24)}" y="36" font-size="9.5" fill="${colors[3]}" text-anchor="middle" font-family="ui-monospace, monospace">上限 ${fmtFreq(r.ifMaxHz)}</text>`;
+    }
+
+    // Frequency ticks
+    const fticks = [
+      [1e3, '1 k'], [10e3, '10 k'], [100e3, '100 k'],
+      [1e6, '1 M'], [5e6, '5 M'], [10e6, '10 M'], [50e6, '50 M']
+    ];
+    fticks.forEach(([f, lbl]) => {
+      const tx = xOf(f);
+      html += `<line x1="${tx}" y1="${axY}" x2="${tx}" y2="${axY + 5}" stroke="${muted}" stroke-width="1"/>`;
+      html += `<text x="${tx}" y="${axY + 18}" font-size="10" fill="${muted}" text-anchor="middle" font-family="ui-monospace, monospace">${lbl}</text>`;
+    });
+    html += `<text x="${L + pw/2}" y="${axY + 35}" font-size="10.5" fill="${muted}" text-anchor="middle">中频频率 (Hz，对数坐标)</text>`;
+
+    svg.innerHTML = html;
+  }
+
+  function update() {
+    const m = MODES[modeKey];
+    const r = calc(tcUs, idleUs, m);
+
+    $('tc-val').textContent = tcUs >= 1000 ? (tcUs / 1000).toFixed(2) + ' ms' : Math.round(tcUs) + ' μs';
+    $('idle-val').textContent = idleUs + ' μs';
+
+    // v_max
+    $('k-vmax').textContent = r.vmax.toFixed(2);
+    $('k-vmax-sub').innerHTML = `按 T<sub>r</sub> = ${Math.round(r.TrUs)} μs（T<sub>c</sub>+${idleUs}）`;
+    const bv = $('b-vmax');
+    if (r.vmax >= 2.0) { bv.className = 'badge ok'; bv.textContent = '余量充足'; }
+    else if (r.vmax >= 1.5) { bv.className = 'badge warn'; bv.textContent = '勉强够步行'; }
+    else { bv.className = 'badge bad'; bv.textContent = '人走即折叠'; }
+
+    // IF max
+    $('k-if').textContent = (r.ifMaxHz / 1e6).toFixed(2);
+    const bi = $('b-if');
+    if (r.ifMaxHz <= 5e6) { bi.className = 'badge ok'; bi.textContent = '10 MSPS 覆盖'; }
+    else if (r.ifMaxHz <= 12e6) { bi.className = 'badge warn'; bi.textContent = '带宽偏大'; }
+    else { bi.className = 'badge bad'; bi.textContent = 'ADC 暴涨'; }
+    $('k-if-sub').textContent = m.fdm
+      ? `单路 10m ${fmtFreq(r.fb10)}，FDM 间隔 ${(r.fdmStepHz/1e6).toFixed(1)} MHz`
+      : `建议实采样 ≥ ${Math.max(1, Math.ceil(r.adcMsps))} MSPS`;
+
+    // f_min (0.5 m)
+    const unitEl = $('k-fmin').parentElement;
+    unitEl.innerHTML = `<span id="k-fmin">${m.fdm ? (r.fMinHz / 1e6).toFixed(2) : (r.fMinHz / 1e3).toFixed(1)}</span> ${m.fdm ? 'MHz' : 'kHz'} <span id="b-fmin" class="badge"></span>`;
+    const bf = $('b-fmin');
+    if (r.fMinHz >= 500e3) { bf.className = 'badge ok'; bf.textContent = '避开 1/f'; }
+    else if (r.fMinHz >= 100e3) { bf.className = 'badge ok'; bf.textContent = '风险较低'; }
+    else { bf.className = 'badge warn'; bf.textContent = '贴近 1/f'; }
+    $('k-fmin-sub').textContent = m.fdm
+      ? `搬移前仅 ${fmtFreq(r.fb05)}，FDM 救回低频`
+      : `无 FDM，${r.fMinHz < 50e3 ? '低频 1/f/DC 压力大' : '离开直流区'}`;
+
+    // RBW & SNR
+    $('k-rbw').parentElement.innerHTML = `<span id="k-rbw">${r.rbw >= 1000 ? (r.rbw / 1000).toFixed(2) : r.rbw.toFixed(0)}</span> ${r.rbw >= 1000 ? 'kHz' : 'Hz'}`;
+    const sign = r.snrRel >= 0 ? '+' : '';
+    $('k-snr').innerHTML = `相对 500 μs 单扫：<b>${sign}${r.snrRel.toFixed(1)} dB</b>`;
+
+    // Preset highlight
+    document.querySelectorAll('.presets button').forEach(btn => {
+      btn.classList.toggle('cur', Math.abs(Number(btn.dataset.tc) - tcUs) < 1);
+    });
+
+    $('spec-summary').textContent = m.fdm
+      ? '4 路 FDM 同时发射（不牺牲 v_max）；太短会逼宽间隔'
+      : '阴影区：低频 1/f 噪声与 DC 失调风险区';
+
+    renderWindow(m, idleUs);
+    renderSpec(m, r);
+  }
+
+  $('m-base').addEventListener('click', () => {
+    modeKey = 'base';
+    $('m-base').classList.add('active');
+    $('m-plana').classList.remove('active');
+    update();
+  });
+  $('m-plana').addEventListener('click', () => {
+    modeKey = 'plana';
+    $('m-plana').classList.add('active');
+    $('m-base').classList.remove('active');
+    update();
+  });
+  $('tc-slider').addEventListener('input', e => {
+    tcUs = sliderToTc(Number(e.target.value));
+    if (tcUs < 100) tcUs = Math.round(tcUs);
+    else tcUs = Math.round(tcUs / 10) * 10;
+    update();
+  });
+  $('idle-slider').addEventListener('input', e => {
+    idleUs = Number(e.target.value);
+    update();
+  });
+  document.querySelectorAll('.presets button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      tcUs = Number(btn.dataset.tc);
+      $('tc-slider').value = tcToSlider(tcUs);
+      update();
+    });
+  });
+
+  $('tc-slider').value = tcToSlider(500);
+  update();
+})();
+</script>
+</body>
+</html>
