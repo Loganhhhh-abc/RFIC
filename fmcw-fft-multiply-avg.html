@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FFT 到底怎么把两个频率分开</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--foreground, #171717);
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .panel {
+    background: var(--card, #ffffff);
+    color: var(--card-foreground, #171717);
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: var(--radius, 10px);
+    padding: 16px;
+  }
+  .title { font-weight: 600; font-size: 14px; margin-bottom: 10px; }
+  .btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .btns button {
+    border: 1px solid var(--border, #d4d4d8);
+    background: var(--background, #ffffff);
+    color: var(--foreground, #171717);
+    border-radius: 7px;
+    padding: 6px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all .15s;
+  }
+  .btns button:hover {
+    background: var(--accent, #f4f4f5);
+    color: var(--accent-foreground, #171717);
+  }
+  .btns button.active {
+    background: var(--primary, #2563eb);
+    color: var(--primary-foreground, #ffffff);
+    border-color: var(--primary, #2563eb);
+    font-weight: 600;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--muted, #f4f4f5);
+    border-radius: 8px;
+    margin-bottom: 12px;
+  }
+  @media (max-width: 560px) { .controls { grid-template-columns: 1fr; } }
+  .ctrl label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    margin-bottom: 4px;
+    color: var(--muted-foreground, #52525b);
+  }
+  .ctrl label b {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    color: var(--foreground, #171717);
+  }
+  .ctrl input[type="range"] { width: 100%; accent-color: var(--primary, #2563eb); cursor: pointer; }
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  @media (max-width: 560px) { .kpis { grid-template-columns: 1fr; } }
+  .kpi {
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: var(--background, #ffffff);
+  }
+  .kpi-lbl { font-size: 11px; color: var(--muted-foreground, #71717a); }
+  .kpi-val {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .kpi-note { font-size: 11px; color: var(--muted-foreground, #71717a); }
+  .ok { color: #059669; }
+  .warn { color: #d97706; }
+  .bad { color: #dc2626; }
+  .chart {
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: 8px;
+    padding: 10px;
+    background: var(--background, #ffffff);
+  }
+  .chart-lbl {
+    font-size: 11.5px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .chart-lbl small { font-weight: 400; color: var(--muted-foreground, #71717a); }
+  svg { width: 100%; height: auto; display: block; }
+  .hint {
+    margin-top: 8px;
+    font-size: 12px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    background: var(--muted, #f4f4f5);
+    color: var(--foreground, #171717);
+  }
+</style>
+<style data-standalone=1>body{max-width:780px;margin:20px auto;padding:0 16px;background:var(--background,#f8fafc);}</style>
+</head>
+<body>
+<div class="panel">
+  <div class="title">看一眼就懂：FFT 只干一件事——「相乘 → 求平均」</div>
+
+  <div class="btns">
+    <button id="p1" type="button">① 同频率 (10 vs 10 kHz)</button>
+    <button id="p2" type="button">② 差 2 kHz，只看 0.25 ms</button>
+    <button id="p3" type="button" class="active">③ 差 2 kHz，看满 0.50 ms (= 1/Δf)</button>
+    <button id="p4" type="button">④ 差 2 kHz，看 1.00 ms</button>
+  </div>
+
+  <div class="controls">
+    <div class="ctrl">
+      <label><span>参考尺子频率（输入信号固定 10 kHz）</span><b id="v-fref">12.0 kHz (Δf=2.0 kHz)</b></label>
+      <input id="s-fref" type="range" min="10" max="14" step="0.2" value="12">
+    </div>
+    <div class="ctrl">
+      <label><span>观测时长 T<sub>c</sub></span><b id="v-tc">0.50 ms</b></label>
+      <input id="s-tc" type="range" min="0.1" max="1.0" step="0.05" value="0.5">
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi">
+      <div class="kpi-lbl">T<sub>c</sub> 内两条波累计错开</div>
+      <div class="kpi-val" id="k-cyc">1.00 周期</div>
+      <div class="kpi-note">= Δf × T<sub>c</sub></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">乘积平均值（FFT 输出高度）</div>
+      <div class="kpi-val" id="k-avg">0.00</div>
+      <div class="kpi-note">满值 +0.50（同频）</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">判定结果</div>
+      <div class="kpi-val" id="k-verdict" style="font-size:14px;">刚好抵消成 0</div>
+      <div class="kpi-note" id="k-sub">两个频率第一次彻底分开</div>
+    </div>
+  </div>
+
+  <div class="chart">
+    <div class="chart-lbl">
+      <span>两路正弦波相乘结果（绿 = 正，红 = 负）</span>
+      <small>蓝虚线 = 慢的包络（绿红是否刚好抵消）</small>
+    </div>
+    <svg id="svg" viewBox="0 0 680 215"></svg>
+  </div>
+
+  <div class="hint" id="hint">
+    看下面那张红绿图：<b>Δf × T<sub>c</sub> = 1.00</b> 时，中间同向（绿）、两端反向（红），面积刚好一正一负抵消成 <b>0.00</b>——这就是为什么至少要差 <b>Δf = 1/T<sub>c</sub></b>！
+  </div>
+</div>
+
+<script>
+(function() {
+  const F_SIG = 10; // kHz
+  let fRef = 12;    // kHz
+  let tcMs = 0.50;  // ms
+
+  const $ = id => document.getElementById(id);
+  const cssVar = (n, fb) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || fb;
+
+  function render() {
+    const df = fRef - F_SIG;
+    const cyc = df * tcMs;
+    const N = 500;
+    const half = tcMs / 2;
+    let sum = 0;
+    const ts = [], s1 = [], s2 = [], prod = [], env = [];
+    for (let i = 0; i <= N; i++) {
+      const t = -half + (i / N) * tcMs; // ms
+      const a = Math.cos(2 * Math.PI * F_SIG * t);
+      const b = Math.cos(2 * Math.PI * fRef * t);
+      const p = a * b;
+      ts.push(t); s1.push(a); s2.push(b); prod.push(p);
+      env.push(0.5 * Math.cos(2 * Math.PI * df * t));
+      if (i < N) sum += p;
+    }
+    const avg = sum / N;
+
+    $('v-fref').textContent = `${fRef.toFixed(1)} kHz (Δf=${df.toFixed(1)} kHz)`;
+    $('v-tc').textContent = `${tcMs.toFixed(2)} ms`;
+    $('k-cyc').textContent = `${cyc.toFixed(2)} 周期`;
+    $('k-avg').textContent = (avg >= 0 ? '+' : '') + avg.toFixed(2);
+
+    const kv = $('k-verdict'), ks = $('k-sub'), hint = $('hint'), kavg = $('k-avg');
+    if (df < 0.05) {
+      kv.textContent = '最高尖峰！'; kv.className = 'kpi-val ok';
+      kavg.className = 'kpi-val ok';
+      ks.textContent = '全程步调一致，全绿不抵消';
+      hint.innerHTML = '同一频率时，两波处处同正同负，相乘<b>几乎全绿</b>，平均下来顶满 <b>+0.50</b>——FFT 在 10 kHz 冒出高尖峰！';
+    } else if (Math.abs(avg) < 0.04) {
+      kv.textContent = '抵消归零 ✓'; kv.className = 'kpi-val ok';
+      kavg.className = 'kpi-val ok';
+      ks.textContent = '绿红面积相等，互不串扰';
+      hint.innerHTML = `<b>Δf × T<sub>c</sub> = ${cyc.toFixed(2)} 周期</b>：绿色正面积和红色负面积刚好抵消成 <b>${avg.toFixed(2)}</b>！所以 12 kHz 的尺子在 10 kHz 信号上读出 0，两个峰就分开了。`;
+    } else {
+      kv.textContent = '还没抵消掉'; kv.className = 'kpi-val warn';
+      kavg.className = 'kpi-val warn';
+      ks.textContent = '绿比红多，假峰会串在一起';
+      hint.innerHTML = `才错开 <b>${cyc.toFixed(2)} 个周期</b>（不到 1 整圈）！中间绿色正面积明显大于两端红色负面积，平均值还有 <b>${(avg>=0?'+':'')+avg.toFixed(2)}</b>，两峰就会糊成一个包。`;
+    }
+
+    // Draw SVG: top small panel (2 overlaid waves), bottom big panel (product + green/red shading)
+    const svg = $('svg');
+    const W = 680, L = 38, R = 16, pw = W - L - R;
+    const xOf = t => L + ((t + half) / tcMs) * pw;
+    const c1 = cssVar('--chart-1', '#2563eb');
+    const c2 = cssVar('--chart-2', '#f97316');
+    const muted = cssVar('--muted-foreground', '#71717a');
+    const border = cssVar('--border', '#e5e7eb');
+
+    // Top row: y in [14, 70], mid = 42
+    const yTop = v => 42 - v * 24;
+    // Bottom row: y in [94, 194], mid = 144
+    const yBot = v => 144 - v * 46;
+
+    let path1 = '', path2 = '', pathEnv = '', pathProd = '';
+    let posPoly = '', negPoly = '';
+    const midB = yBot(0);
+    posPoly = `M ${xOf(ts[0]).toFixed(1)},${midB}`;
+    negPoly = `M ${xOf(ts[0]).toFixed(1)},${midB}`;
+    for (let i = 0; i <= N; i++) {
+      const x = xOf(ts[i]).toFixed(1);
+      const cmd = i === 0 ? 'M' : 'L';
+      path1 += `${cmd}${x},${yTop(s1[i]).toFixed(1)}`;
+      path2 += `${cmd}${x},${yTop(s2[i]).toFixed(1)}`;
+      pathEnv += `${cmd}${x},${yBot(env[i]).toFixed(1)}`;
+      pathProd += `${cmd}${x},${yBot(prod[i]).toFixed(1)}`;
+      posPoly += ` L${x},${yBot(Math.max(0, prod[i])).toFixed(1)}`;
+      negPoly += ` L${x},${yBot(Math.min(0, prod[i])).toFixed(1)}`;
+    }
+    posPoly += ` L${xOf(ts[N]).toFixed(1)},${midB} Z`;
+    negPoly += ` L${xOf(ts[N]).toFixed(1)},${midB} Z`;
+
+    svg.innerHTML = `
+      <text x="${L}" y="12" font-size="10" fill="${muted}">上：两条波叠在一起（<tspan fill="${c1}">蓝=10 kHz 信号</tspan>，<tspan fill="${c2}">橙=${fRef.toFixed(1)} kHz 尺子</tspan>）</text>
+      <line x1="${L}" y1="42" x2="${L+pw}" y2="42" stroke="${border}" stroke-width="1"/>
+      <path d="${path1}" fill="none" stroke="${c1}" stroke-width="1.5" stroke-opacity="0.9"/>
+      <path d="${path2}" fill="none" stroke="${c2}" stroke-width="1.3" stroke-dasharray="4 2" stroke-opacity="0.9"/>
+
+      <text x="${L}" y="88" font-size="10" fill="${muted}">下：两者相乘（<tspan fill="#059669">绿=正面积</tspan>，<tspan fill="#dc2626">红=负面积</tspan>）　平均线 = ${(avg>=0?'+':'')+avg.toFixed(2)}</text>
+      <line x1="${L}" y1="${midB}" x2="${L+pw}" y2="${midB}" stroke="${muted}" stroke-width="1"/>
+      <path d="${posPoly}" fill="#10b981" fill-opacity="0.34"/>
+      <path d="${negPoly}" fill="#ef4444" fill-opacity="0.34"/>
+      <path d="${pathProd}" fill="none" stroke="#374151" stroke-width="0.9" stroke-opacity="0.55"/>
+      <path d="${pathEnv}" fill="none" stroke="${c1}" stroke-width="1.8" stroke-dasharray="5 3"/>
+      <line x1="${L}" y1="${yBot(avg).toFixed(1)}" x2="${L+pw}" y2="${yBot(avg).toFixed(1)}" stroke="#111827" stroke-width="1.8" stroke-dasharray="2 2"/>
+
+      <text x="${L}" y="209" font-size="10" fill="${muted}" font-family="ui-monospace, monospace">-${half.toFixed(2)} ms</text>
+      <text x="${L+pw/2}" y="209" font-size="10" fill="${muted}" text-anchor="middle">0（中心对齐）</text>
+      <text x="${L+pw}" y="209" font-size="10" fill="${muted}" text-anchor="end" font-family="ui-monospace, monospace">+${half.toFixed(2)} ms</text>
+    `;
+
+    // Presets active state
+    $('p1').classList.toggle('active', Math.abs(fRef - 10) < 0.05);
+    $('p2').classList.toggle('active', Math.abs(fRef - 12) < 0.05 && Math.abs(tcMs - 0.25) < 0.02);
+    $('p3').classList.toggle('active', Math.abs(fRef - 12) < 0.05 && Math.abs(tcMs - 0.50) < 0.02);
+    $('p4').classList.toggle('active', Math.abs(fRef - 12) < 0.05 && Math.abs(tcMs - 1.00) < 0.02);
+  }
+
+  $('p1').addEventListener('click', () => { fRef = 10; tcMs = 0.50; $('s-fref').value = fRef; $('s-tc').value = tcMs; render(); });
+  $('p2').addEventListener('click', () => { fRef = 12; tcMs = 0.25; $('s-fref').value = fRef; $('s-tc').value = tcMs; render(); });
+  $('p3').addEventListener('click', () => { fRef = 12; tcMs = 0.50; $('s-fref').value = fRef; $('s-tc').value = tcMs; render(); });
+  $('p4').addEventListener('click', () => { fRef = 12; tcMs = 1.00; $('s-fref').value = fRef; $('s-tc').value = tcMs; render(); });
+  $('s-fref').addEventListener('input', e => { fRef = Number(e.target.value); render(); });
+  $('s-tc').addEventListener('input', e => { tcMs = Number(e.target.value); render(); });
+
+  render();
+})();
+</script>
+</body>
+</html>
