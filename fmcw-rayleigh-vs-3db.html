@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>瑞利判据 vs −3 dB 峰宽 & 为什么加 Hamming 窗</title>
+<title>三步看懂：瑞利判据 vs −3 dB 峰宽 &amp; 加 Hamming 窗</title>
 <style>
   * { box-sizing: border-box; }
   html, body {
     margin: 0; padding: 0; background: transparent;
     color: var(--foreground, #171717);
     font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
-    font-size: 13px; line-height: 1.5;
+    font-size: 13px; line-height: 1.55;
   }
   .panel {
     background: var(--card, #ffffff);
@@ -19,218 +19,300 @@
     border-radius: var(--radius, 10px);
     padding: 16px;
   }
-  .title { font-weight: 600; font-size: 14px; margin-bottom: 10px; }
-  .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-  .btns button {
+  .title { font-weight: 700; font-size: 14px; margin-bottom: 10px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .tabs button {
     border: 1px solid var(--border, #d4d4d8);
     background: var(--background, #fff);
     color: var(--foreground, #171717);
-    border-radius: 7px; padding: 5px 10px; font-size: 12px; cursor: pointer; font-family: inherit;
+    border-radius: 7px; padding: 6px 12px; font-size: 12px; cursor: pointer; font-family: inherit;
   }
-  .btns button.active {
+  .tabs button.active {
     background: var(--primary, #2563eb); color: var(--primary-foreground, #fff);
     border-color: var(--primary, #2563eb); font-weight: 600;
   }
   .box {
     border: 1px solid var(--border, #e5e7eb);
-    border-radius: 8px; padding: 10px 12px;
+    border-radius: 8px; padding: 12px;
     background: var(--background, #fff); margin-bottom: 10px;
   }
-  .lbl {
-    font-size: 11.5px; font-weight: 600; margin-bottom: 4px;
-    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+  .side2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 580px) { .side2 { grid-template-columns: 1fr; } }
+  .subbox {
+    border: 1px solid var(--border, #e5e7eb); border-radius: 7px; padding: 10px;
+    background: var(--background, #fff);
   }
-  .lbl small { font-weight: 400; color: var(--muted-foreground, #71717a); }
+  .subbox h4 { margin: 0 0 6px 0; font-size: 12.5px; }
+  .legend { font-size: 11.5px; color: var(--muted-foreground, #52525b); margin-bottom: 6px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .dot { display: inline-block; width: 10px; height: 3px; vertical-align: middle; margin-right: 4px; border-radius: 2px; }
   svg { width: 100%; height: auto; display: block; }
-  .kpis {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px;
+  .explain {
+    background: var(--muted, #f4f4f5); border-radius: 8px; padding: 10px 12px; font-size: 12.5px;
   }
-  @media (max-width: 560px) { .kpis { grid-template-columns: 1fr; } }
-  .kpi {
-    border: 1px solid var(--border, #e5e7eb); border-radius: 7px;
-    padding: 7px 10px; background: var(--background, #fff);
+  .explain ul { margin: 4px 0 0 18px; padding: 0; }
+  .explain li { margin-bottom: 3px; }
+  .hidden { display: none !important; }
+  .badge {
+    display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 600;
   }
-  .kpi-lbl { font-size: 11px; color: var(--muted-foreground, #71717a); }
-  .kpi-val { font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; font-weight: 700; }
-  .note {
-    font-size: 12px; padding: 8px 10px; border-radius: 7px;
-    background: var(--muted, #f4f4f5);
-  }
+  .b-blue { background: rgba(37,99,235,.13); color: #1d4ed8; }
+  .b-green { background: rgba(5,150,105,.14); color: #047857; }
+  .b-red { background: rgba(220,38,38,.14); color: #b91c1c; }
 </style>
 <style data-standalone=1>body{max-width:780px;margin:20px auto;padding:0 16px;background:var(--background,#f8fafc);}</style>
 </head>
 <body>
 <div class="panel">
-  <div class="title">一张图比清：① 瑞利判据 vs ② −3 dB 峰宽（以及为什么要加 Hamming 窗）</div>
+  <div class="title">三步看懂：加窗、瑞利判据、−3 dB 峰宽（全部按 3 GHz 扫频真实距离画）</div>
 
-  <div class="btns">
-    <button id="m-single" class="active" type="button">视图 A：对比 1（瑞利）和 2（−3 dB）宽度</button>
-    <button id="m-weak" type="button">视图 B：强目标旁藏着一个 −28 dB 弱目标</button>
+  <div class="tabs">
+    <button class="active" data-step="1" type="button">第 1 步｜什么是“加 Hamming 窗”？</button>
+    <button data-step="2" type="button">第 2 步｜对比 ① 瑞利 vs ② −3 dB 峰宽</button>
+    <button data-step="3" type="button">第 3 步｜为什么要忍痛加窗？（看弱目标）</button>
   </div>
 
-  <div class="kpis">
-    <div class="kpi">
-      <div class="kpi-lbl">① 瑞利判据（矩形窗第一零点）</div>
-      <div class="kpi-val" style="color:#dc2626">1.00 / T<sub>c</sub>（5.00 cm）</div>
+  <!-- STEP 1 -->
+  <div id="step-1">
+    <div class="side2" style="margin-bottom:10px">
+      <div class="subbox">
+        <h4><span class="badge b-blue">不加窗（矩形窗）</span>　两头一刀齐齐切断</h4>
+        <svg id="svg-w-rect" viewBox="0 0 310 118"></svg>
+        <div style="font-size:11.5px;color:var(--muted-foreground,#52525b);margin-top:4px">
+          一共 <b>N 个采样点</b>，每个点权重都是 <b>1</b>。两头突然从 1 掉到 0 → 频谱两边会震出很高的“假波包”（旁瓣）。
+        </div>
+      </div>
+      <div class="subbox">
+        <h4><span class="badge b-green">加 Hamming 窗</span>　同样 N 个点，两头慢慢收小</h4>
+        <svg id="svg-w-hamm" viewBox="0 0 310 118"></svg>
+        <div style="font-size:11.5px;color:var(--muted-foreground,#52525b);margin-top:4px">
+          还是 <b>同样 N 个采样点</b>（一点没少采！），只是乘上橙色鼓包权重：中间权重 <b>1</b>，两头压到 <b>0.08</b>，平滑收尾。
+        </div>
+      </div>
     </div>
-    <div class="kpi">
-      <div class="kpi-lbl">② 矩形窗 −3 dB 峰宽</div>
-      <div class="kpi-val" style="color:#2563eb">0.89 / T<sub>c</sub>（4.43 cm）</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-lbl">③ Hamming 窗 −3 dB 峰宽</div>
-      <div class="kpi-val" style="color:#059669">1.30 / T<sub>c</sub>（6.51 cm）</div>
+    <div class="explain">
+      <b>先记住这一句：</b>
+      <ul>
+        <li><b>加窗 ≠ 少采数据</b>。ADC 采的数据点数一模一样，加窗是在软件里把这段波形<b>乘上一条权重曲线</b>（就像拍照把四角柔和渐暗）。</li>
+        <li>两头平滑过渡之后，频谱里的<b>假波包（旁瓣）</b>就会大幅消失——代价是中间真峰稍微变胖一点。点上面<b>「第 2 步」</b>看变胖多少。</li>
+      </ul>
     </div>
   </div>
 
-  <div class="box">
-    <div class="lbl">
-      <span id="chart-title">纵轴：dB 幅度（横轴单位 = 1/T<sub>c</sub>，以 3 GHz 扫频换算 cm）</span>
-      <small><span style="color:#2563eb">蓝 = 矩形窗（不加窗）</span>　｜　<span style="color:#059669">绿 = Hamming 窗</span></small>
+  <!-- STEP 2 -->
+  <div id="step-2" class="hidden">
+    <div class="box">
+      <div class="legend">
+        <span><i class="dot" style="background:#2563eb"></i>蓝线：不加窗（矩形窗）</span>
+        <span><i class="dot" style="background:#059669"></i>绿线：加 Hamming 窗</span>
+        <span><i class="dot" style="background:#dc2626"></i>红虚线：<b>① 瑞利判据</b>（蓝线第一次贴地 = 0 的位置）</span>
+        <span><i class="dot" style="background:#d97706"></i>橙横线：<b>② −3 dB 高度</b>（高度跌到 0.707 倍）</span>
+      </div>
+      <svg id="svg-s2" viewBox="0 0 680 218"></svg>
     </div>
-    <svg id="svg" viewBox="0 0 680 210"></svg>
+    <div class="explain">
+      <b>回答「瑞利判据是不是比较松？」（这里用线性高度 0→1，比 dB 更好看懂）：</b>
+      <ul>
+        <li><b>比不加窗的 −3 dB 宽（蓝横杠 `4.43 cm`）</b>：瑞利判据（`5.00 cm`）<b>稍微松了约 12%</b>，俩其实差不多。</li>
+        <li><b>比加 Hamming 窗后的 −3 dB 宽（绿横杠 `6.51 cm`）</b>：瑞利判据 `5.00 cm` 反而<b>偏乐观了 30%</b>！因为真实加窗后山变胖了——术语叫<b>「主瓣展宽」</b>。</li>
+      </ul>
+    </div>
   </div>
 
-  <div class="note" id="note">
-    <b>结论一眼看清：</b><br>
-    • <b>不加窗时</b>，瑞利 `1.00/T_c` 比 −3 dB `0.89/T_c` <b>略松一点点（差约 12%）</b>；<br>
-    • <b>加 Hamming 窗后</b>，主瓣变胖到 **`1.30/T_c`（6.51 cm）**——此时瑞利 `5.00 cm` 反而<b>偏乐观了 30%</b>！点上面<b>「视图 B」</b>就能立刻看到为什么要忍痛加窗。
+  <!-- STEP 3 -->
+  <div id="step-3" class="hidden">
+    <div class="box">
+      <div class="legend">
+        <span>场景：<b>0 cm 处站着一堵强墙（0 dB）</b>，<b>+17.5 cm 处藏着一个小弱目标（−28 dB）</b></span>
+        <span><i class="dot" style="background:#2563eb"></i>蓝线（不加窗）</span>
+        <span><i class="dot" style="background:#059669"></i>绿线（Hamming 窗）</span>
+      </div>
+      <svg id="svg-s3" viewBox="0 0 680 220"></svg>
+    </div>
+    <div class="explain">
+      <b>这就是加 Hamming 窗的真正原因：</b>
+      <ul>
+        <li>看<b>蓝线（不加窗）</b>：虽然 0 cm 的主峰很瘦，但它在 `+17.5 cm` 处甩出来的<b>假波包（旁瓣）高达 `−21 dB`</b>，直接把 **`−28 dB` 的弱目标彻底淹没了**（你根本看不出那里有东西！）。</li>
+        <li>看<b>绿线（Hamming 窗）</b>：虽然主峰胖了一点（`4.43 → 6.51 cm`），但旁瓣压到了 **`−43 dB` 以下**，`+17.5 cm` 处那个弱目标**干干净净冒了出来**！</li>
+      </ul>
+    </div>
   </div>
 </div>
 
 <script>
 (function() {
-  let mode = 'single';
   const N = 256;
-
-  // Build real normalized windows
   const wRect = new Array(N).fill(1);
   const wHamm = Array.from({ length: N }, (_, n) => 0.54 - 0.46 * Math.cos((2 * Math.PI * n) / (N - 1)));
   const sumRect = wRect.reduce((a, b) => a + b, 0);
   const sumHamm = wHamm.reduce((a, b) => a + b, 0);
 
-  function dtftMag(u, w, sumW) {
-    // u = normalized frequency offset in units of 1/Tc
-    let re = 0, im = 0;
-    const center = (N - 1) / 2;
-    for (let n = 0; n < N; n++) {
-      const ang = -2 * Math.PI * u * ((n - center) / N);
-      re += w[n] * Math.cos(ang);
-      im += w[n] * Math.sin(ang);
-    }
-    return Math.hypot(re, im) / sumW;
-  }
-
   function dtftComplex(u, w, sumW, shift = 0, amp = 1) {
     let re = 0, im = 0;
-    const center = (N - 1) / 2;
+    const c = (N - 1) / 2;
     for (let n = 0; n < N; n++) {
-      const ang = -2 * Math.PI * (u - shift) * ((n - center) / N);
-      re += amp * w[n] * Math.cos(ang);
-      im += amp * w[n] * Math.sin(ang);
+      const a = -2 * Math.PI * (u - shift) * ((n - c) / N);
+      re += amp * w[n] * Math.cos(a);
+      im += amp * w[n] * Math.sin(a);
     }
     return [re / sumW, im / sumW];
   }
+  const magOf = (u, w, s) => { const z = dtftComplex(u, w, s); return Math.hypot(z[0], z[1]); };
+  const toDb = m => Math.max(-56, 20 * Math.log10(Math.max(m, 1e-4)));
 
-  function toDb(mag) {
-    return Math.max(-60, 20 * Math.log10(Math.max(mag, 1e-4)));
+  // --- Step 1 SVGs ---
+  function drawTimeWindow(svgId, isHamm) {
+    const svg = document.getElementById(svgId);
+    const W = 310, H = 118, L = 18, R = 14, T = 16, B = 20;
+    const pw = W - L - R, mid = 58, amp = 34;
+    const col = isHamm ? '#059669' : '#2563eb';
+    let wave = '', envTop = '', envBot = '';
+    const M = 180;
+    for (let i = 0; i <= M; i++) {
+      const x = L + (i / M) * pw;
+      const frac = i / M;
+      const w = isHamm ? (0.54 - 0.46 * Math.cos(2 * Math.PI * frac)) : 1;
+      const y = mid - w * Math.cos(2 * Math.PI * 10 * frac) * amp;
+      wave += (i === 0 ? 'M' : 'L') + `${x.toFixed(1)},${y.toFixed(1)}`;
+      envTop += (i === 0 ? 'M' : 'L') + `${x.toFixed(1)},${(mid - w * amp).toFixed(1)}`;
+      envBot += (i === 0 ? 'M' : 'L') + `${x.toFixed(1)},${(mid + w * amp).toFixed(1)}`;
+    }
+    svg.innerHTML = `
+      <line x1="${L}" y1="${mid}" x2="${L+pw}" y2="${mid}" stroke="var(--border,#e5e7eb)"/>
+      <path d="${envTop}" fill="none" stroke="#f97316" stroke-width="1.5" stroke-dasharray="4 2"/>
+      <path d="${envBot}" fill="none" stroke="#f97316" stroke-width="1.5" stroke-dasharray="4 2"/>
+      <path d="${wave}" fill="none" stroke="${col}" stroke-width="1.7"/>
+      <text x="${L}" y="${H-5}" font-size="9.5" fill="var(--muted-foreground,#71717a)">第 1 个采样点</text>
+      <text x="${L+pw}" y="${H-5}" font-size="9.5" fill="var(--muted-foreground,#71717a)" text-anchor="end">第 N 个采样点</text>
+      <text x="${L+pw/2}" y="12" font-size="9.5" fill="#ea580c" text-anchor="middle">${isHamm ? '橙虚线：平滑权重 (0.08 → 1 → 0.08)' : '橙虚线：硬方框权重 (处处 = 1)'}</text>
+    `;
   }
+  drawTimeWindow('svg-w-rect', false);
+  drawTimeWindow('svg-w-hamm', true);
 
-  function render() {
-    const svg = document.getElementById('svg');
-    const W = 680, L = 44, R = 18, T = 18, B = 32;
-    const pw = W - L - R, ph = 210 - T - B;
-    const uMin = mode === 'single' ? -3.0 : -1.5;
-    const uMax = mode === 'single' ? 3.0 : 6.0;
-    const dbMin = -55, dbMax = 2;
+  // --- Step 2 SVG (LINEAR magnitude 0 -> 1, distance cm!) ---
+  (function drawStep2() {
+    const svg = document.getElementById('svg-s2');
+    const W = 680, H = 218, L = 44, R = 20, T = 20, B = 34;
+    const pw = W - L - R, ph = H - T - B;
+    const cmMin = -12, cmMax = 12; // 1 unit of 1/Tc = 5.00 cm at 3 GHz
+    const xOf = cm => L + ((cm - cmMin) / (cmMax - cmMin)) * pw;
+    const yOf = val => T + (1 - val) * ph;
 
-    const xOf = u => L + ((u - uMin) / (uMax - uMin)) * pw;
+    let html = '';
+    // Axes grid
+    [0, 0.25, 0.5, 0.707, 1.0].forEach(v => {
+      const y = yOf(v);
+      const is3db = Math.abs(v - 0.707) < 0.01;
+      html += `<line x1="${L}" y1="${y.toFixed(1)}" x2="${L+pw}" y2="${y.toFixed(1)}" stroke="${is3db ? '#d97706' : 'var(--border,#e5e7eb)'}" stroke-dasharray="${is3db ? '5 3' : 'none'}" stroke-width="${is3db ? 1.5 : 0.9}"/>`;
+      html += `<text x="${L-6}" y="${(y+3.5).toFixed(1)}" font-size="9.5" fill="${is3db ? '#b45309' : 'var(--muted-foreground,#71717a)'}" font-weight="${is3db?700:400}" text-anchor="end" font-family="ui-monospace,monospace">${is3db ? '0.707' : v.toFixed(2)}</text>`;
+    });
+    for (let cm = -12; cm <= 12; cm += 2) {
+      const x = xOf(cm);
+      html += `<line x1="${x}" y1="${T+ph}" x2="${x}" y2="${T+ph+4}" stroke="var(--muted-foreground,#71717a)"/>`;
+      html += `<text x="${x}" y="${T+ph+16}" font-size="9.5" fill="var(--muted-foreground,#71717a)" text-anchor="middle" font-family="ui-monospace,monospace">${cm>0?'+'+cm:cm}</text>`;
+    }
+    html += `<text x="${L+pw/2}" y="${H-5}" font-size="10.5" fill="var(--muted-foreground,#71717a)" text-anchor="middle">相对目标的距离偏移（cm，按 3 GHz 扫频换算）</text>`;
+
+    // Curves (linear)
+    let pR = '', pH = '';
+    const M = 260;
+    for (let i = 0; i <= M; i++) {
+      const cm = cmMin + (i / M) * (cmMax - cmMin);
+      const u = cm / 5.0;
+      const x = xOf(cm).toFixed(1);
+      pR += (i === 0 ? 'M' : 'L') + `${x},${yOf(magOf(u, wRect, sumRect)).toFixed(1)}`;
+      pH += (i === 0 ? 'M' : 'L') + `${x},${yOf(magOf(u, wHamm, sumHamm)).toFixed(1)}`;
+    }
+    html += `<path d="${pR}" fill="none" stroke="#2563eb" stroke-width="2.2"/>`;
+    html += `<path d="${pH}" fill="none" stroke="#059669" stroke-width="2.4"/>`;
+
+    // Rayleigh marker at +5 cm (blue first null)
+    html += `<line x1="${xOf(5)}" y1="${T}" x2="${xOf(5)}" y2="${yOf(0)}" stroke="#dc2626" stroke-dasharray="4 3" stroke-width="1.5"/>`;
+    html += `<circle cx="${xOf(5)}" cy="${yOf(0)}" r="4.5" fill="#dc2626"/>`;
+    html += `<text x="${xOf(5)+6}" y="${T+15}" font-size="10.5" fill="#dc2626" font-weight="700">① 瑞利判据：5.00 cm</text>`;
+    html += `<text x="${xOf(5)+6}" y="${T+29}" font-size="9.5" fill="#dc2626">（蓝线第一次贴到 0）</text>`;
+
+    // Center marker
+    html += `<line x1="${xOf(0)}" y1="${T}" x2="${xOf(0)}" y2="${yOf(0)}" stroke="var(--muted-foreground,#71717a)" stroke-dasharray="2 2" stroke-width="1"/>`;
+
+    // Width bars on the -3 dB line (0.707)
+    const y3 = yOf(0.707);
+    // Blue: -2.215 to +2.215 (total 4.43 cm)
+    html += `<line x1="${xOf(-2.215)}" y1="${y3-10}" x2="${xOf(2.215)}" y2="${y3-10}" stroke="#2563eb" stroke-width="3"/>`;
+    html += `<circle cx="${xOf(-2.215)}" cy="${y3}" r="3.5" fill="#2563eb"/><circle cx="${xOf(2.215)}" cy="${y3}" r="3.5" fill="#2563eb"/>`;
+    html += `<text x="${xOf(-2.5)}" y="${y3-7}" font-size="10" fill="#1d4ed8" text-anchor="end" font-weight="700">② 不加窗 −3 dB 宽 = 4.43 cm</text>`;
+
+    // Green: -3.255 to +3.255 (total 6.51 cm)
+    html += `<line x1="${xOf(-3.255)}" y1="${y3+11}" x2="${xOf(3.255)}" y2="${y3+11}" stroke="#059669" stroke-width="3"/>`;
+    html += `<circle cx="${xOf(-3.255)}" cy="${y3}" r="3.5" fill="#059669"/><circle cx="${xOf(3.255)}" cy="${y3}" r="3.5" fill="#059669"/>`;
+    html += `<text x="${xOf(3.6)}" y="${y3+14}" font-size="10" fill="#047857" font-weight="700">② Hamming −3 dB 宽 = 6.51 cm（变胖！）</text>`;
+
+    // Callout sidelobes
+    html += `<text x="${xOf(7.5)}" y="${yOf(0.24)}" font-size="9.5" fill="#1d4ed8" font-weight="600">蓝线旁瓣翘很高</text>`;
+    html += `<text x="${xOf(7.5)}" y="${yOf(0.05)}" font-size="9.5" fill="#047857" font-weight="600">绿线几乎贴平 0！</text>`;
+
+    svg.innerHTML = html;
+  })();
+
+  // --- Step 3 SVG (dB plot: strong target at 0 cm + weak target at +17.5 cm) ---
+  (function drawStep3() {
+    const svg = document.getElementById('svg-s3');
+    const W = 680, H = 220, L = 48, R = 20, T = 22, B = 34;
+    const pw = W - L - R, ph = H - T - B;
+    const cmMin = -8, cmMax = 30;
+    const dbMin = -54, dbMax = 2;
+    const xOf = cm => L + ((cm - cmMin) / (cmMax - cmMin)) * pw;
     const yOf = db => T + ((dbMax - db) / (dbMax - dbMin)) * ph;
 
     let html = '';
-    // Grid lines
-    [-50, -40, -30, -20, -13.3, -10, -3, 0].forEach(d => {
+    [-50, -40, -30, -20, -10, 0].forEach(d => {
       const y = yOf(d);
-      const isKey = (d === -3 || d === 0 || (mode === 'weak' && d === -13.3));
-      const stroke = d === -3 ? '#d97706' : (d === -13.3 ? '#ef4444' : 'var(--border,#e5e7eb)');
-      html += `<line x1="${L}" y1="${y.toFixed(1)}" x2="${L+pw}" y2="${y.toFixed(1)}" stroke="${stroke}" stroke-dasharray="${isKey?'4 2':'none'}" stroke-width="${isKey?1.2:0.8}"/>`;
-      if (d !== -13.3 || mode === 'weak') {
-        html += `<text x="${L-6}" y="${(y+3.5).toFixed(1)}" font-size="9.5" fill="${d===-3?'#b45309':(d===-13.3?'#dc2626':'var(--muted-foreground,#71717a)')}" text-anchor="end" font-family="ui-monospace,monospace">${d=== -13.3 ? '-13' : d}</text>`;
-      }
+      html += `<line x1="${L}" y1="${y.toFixed(1)}" x2="${L+pw}" y2="${y.toFixed(1)}" stroke="var(--border,#e5e7eb)" stroke-width="0.9"/>`;
+      html += `<text x="${L-6}" y="${(y+3.5).toFixed(1)}" font-size="9.5" fill="var(--muted-foreground,#71717a)" text-anchor="end" font-family="ui-monospace,monospace">${d} dB</text>`;
     });
-
-    // Vertical ticks
-    const step = 1;
-    for (let u = Math.ceil(uMin); u <= Math.floor(uMax); u += step) {
-      const x = xOf(u);
+    for (let cm = -5; cm <= 30; cm += 5) {
+      const x = xOf(cm);
       html += `<line x1="${x}" y1="${T+ph}" x2="${x}" y2="${T+ph+4}" stroke="var(--muted-foreground,#71717a)"/>`;
-      html += `<text x="${x}" y="${T+ph+16}" font-size="9.5" fill="var(--muted-foreground,#71717a)" text-anchor="middle" font-family="ui-monospace,monospace">${u>0?'+'+u:u}</text>`;
+      html += `<text x="${x}" y="${T+ph+16}" font-size="9.5" fill="var(--muted-foreground,#71717a)" text-anchor="middle" font-family="ui-monospace,monospace">${cm>0?'+'+cm:cm}</text>`;
     }
-    html += `<text x="${L+pw/2}" y="${206}" font-size="10" fill="var(--muted-foreground,#71717a)" text-anchor="middle">频率偏移（单位：1/T_c）</text>`;
+    html += `<text x="${L+pw/2}" y="${H-5}" font-size="10.5" fill="var(--muted-foreground,#71717a)" text-anchor="middle">距离偏移（cm，0 cm = 强墙，+17.5 cm = 小弱目标）</text>`;
 
-    // Curves
-    const M = 280;
-    let pRect = '', pHamm = '';
+    // Real complex sum: strong (0 dB at u=0) + weak (-28 dB at u=3.5 => 17.5 cm)
+    const weakAmp = Math.pow(10, -28 / 20);
+    let pR = '', pH = '';
+    const M = 320;
     for (let i = 0; i <= M; i++) {
-      const u = uMin + (i / M) * (uMax - uMin);
-      let mR, mH;
-      if (mode === 'single') {
-        mR = dtftMag(u, wRect, sumRect);
-        mH = dtftMag(u, wHamm, sumHamm);
-      } else {
-        // Strong target at u=0 (0 dB) + weak target at u=3.5 (-28 dB)
-        const weakAmp = Math.pow(10, -28 / 20);
-        const r1 = dtftComplex(u, wRect, sumRect, 0, 1);
-        const r2 = dtftComplex(u, wRect, sumRect, 3.5, weakAmp);
-        mR = Math.hypot(r1[0] + r2[0], r1[1] + r2[1]);
-        const h1 = dtftComplex(u, wHamm, sumHamm, 0, 1);
-        const h2 = dtftComplex(u, wHamm, sumHamm, 3.5, weakAmp);
-        mH = Math.hypot(h1[0] + h2[0], h1[1] + h2[1]);
-      }
-      const x = xOf(u).toFixed(1);
-      pRect += (i === 0 ? 'M' : 'L') + `${x},${yOf(toDb(mR)).toFixed(1)}`;
-      pHamm += (i === 0 ? 'M' : 'L') + `${x},${yOf(toDb(mH)).toFixed(1)}`;
+      const cm = cmMin + (i / M) * (cmMax - cmMin);
+      const u = cm / 5.0;
+      const r1 = dtftComplex(u, wRect, sumRect, 0, 1);
+      const r2 = dtftComplex(u, wRect, sumRect, 3.5, weakAmp);
+      const h1 = dtftComplex(u, wHamm, sumHamm, 0, 1);
+      const h2 = dtftComplex(u, wHamm, sumHamm, 3.5, weakAmp);
+      const x = xOf(cm).toFixed(1);
+      pR += (i === 0 ? 'M' : 'L') + `${x},${yOf(toDb(Math.hypot(r1[0]+r2[0], r1[1]+r2[1]))).toFixed(1)}`;
+      pH += (i === 0 ? 'M' : 'L') + `${x},${yOf(toDb(Math.hypot(h1[0]+h2[0], h1[1]+h2[1]))).toFixed(1)}`;
     }
-    html += `<path d="${pRect}" fill="none" stroke="#2563eb" stroke-width="2" stroke-opacity="0.9"/>`;
-    html += `<path d="${pHamm}" fill="none" stroke="#059669" stroke-width="2.2" stroke-opacity="0.95"/>`;
+    html += `<path d="${pR}" fill="none" stroke="#2563eb" stroke-width="1.9" stroke-opacity="0.9"/>`;
+    html += `<path d="${pH}" fill="none" stroke="#059669" stroke-width="2.4"/>`;
 
-    if (mode === 'single') {
-      // Rayleigh first-null marker at u = +1
-      const x0 = xOf(0), x1 = xOf(1), yBot = yOf(-55);
-      html += `<line x1="${x1}" y1="${T}" x2="${x1}" y2="${yBot}" stroke="#dc2626" stroke-dasharray="3 2" stroke-width="1.4"/>`;
-      html += `<circle cx="${x1}" cy="${yBot}" r="4" fill="#dc2626"/>`;
-      html += `<text x="${x1+5}" y="${T+14}" font-size="10" fill="#dc2626" font-weight="600">瑞利第一零点 (+1.00)</text>`;
-
-      // -3 dB width markers
-      const y3 = yOf(-3);
-      html += `<line x1="${xOf(-0.443)}" y1="${y3}" x2="${xOf(0.443)}" y2="${y3}" stroke="#2563eb" stroke-width="2.5"/>`;
-      html += `<line x1="${xOf(-0.65)}" y1="${y3+8}" x2="${xOf(0.65)}" y2="${y3+8}" stroke="#059669" stroke-width="2.5"/>`;
-      html += `<text x="${xOf(0.72)}" y="${y3+11}" font-size="9.5" fill="#059669" font-weight="600">Hamming −3dB 宽 1.30</text>`;
-      html += `<text x="${xOf(-0.5)}" y="${y3-4}" font-size="9.5" fill="#2563eb" text-anchor="end" font-weight="600">矩形窗 −3dB 宽 0.89</text>`;
-      html += `<text x="${xOf(1.9)}" y="${yOf(-15)}" font-size="9.5" fill="#2563eb">旁瓣仅 −13 dB</text>`;
-      html += `<text x="${xOf(1.9)}" y="${yOf(-45)}" font-size="9.5" fill="#059669">旁瓣压到 −43 dB!</text>`;
-
-      document.getElementById('note').innerHTML =
-        '<b>结论一眼看清：</b><br>• <b>不加窗时</b>，瑞利 <code>1.00/T_c</code> 比 −3 dB <code>0.89/T_c</code> <b>略松一点点（约 12%）</b>，其实俩几乎一样；<br>• <b>加 Hamming 窗后</b>，主瓣变胖到 <b><code>1.30/T_c</code>（6.51 cm）</b>——此时瑞利 <code>5.00 cm</code> 反而<b>偏乐观了 30%</b>！点上面<b>「视图 B」</b>看看为什么要忍痛加窗。';
-    } else {
-      const xW = xOf(3.5);
-      html += `<line x1="${xW}" y1="${T}" x2="${xW}" y2="${yOf(-55)}" stroke="#d97706" stroke-dasharray="3 2" stroke-width="1.4"/>`;
-      html += `<text x="${xW}" y="${T+14}" font-size="10.5" fill="#b45309" text-anchor="middle" font-weight="600">弱目标（−28 dB）真位置</text>`;
-      html += `<text x="${xW-12}" y="${yOf(-23)}" font-size="9.5" fill="#2563eb" text-anchor="end">蓝线旁瓣把它淹没了!</text>`;
-      html += `<text x="${xW+6}" y="${yOf(-28)+4}" font-size="9.5" fill="#059669" font-weight="600">绿线干净冒出来 ✓</text>`;
-
-      document.getElementById('note').innerHTML =
-        '<b>这就是加 Hamming 窗的真正原因（一点也没少采数据！）：</b>Sampling 点数完全没变，只是把两头权重平滑压到 0——牺牲一点<b>主瓣胖瘦（术语：主瓣展宽）</b>，换来<b>旁瓣骤降 30 dB（−13 → −43 dB）</b>，不让强目标的波包把旁边弱目标淹死！';
-    }
+    // Annotations
+    html += `<text x="${xOf(0)}" y="${T-6}" font-size="10" fill="var(--foreground,#171717)" text-anchor="middle" font-weight="700">强墙 (0 dB)</text>`;
+    html += `<line x1="${xOf(17.5)}" y1="${T}" x2="${xOf(17.5)}" y2="${yOf(-54)}" stroke="#d97706" stroke-dasharray="4 3" stroke-width="1.3"/>`;
+    html += `<text x="${xOf(17.5)}" y="${T-6}" font-size="10" fill="#b45309" text-anchor="middle" font-weight="700">弱目标真实位置 (−28 dB)</text>`;
+    html += `<circle cx="${xOf(17.5)}" cy="${yOf(-28)}" r="5" fill="#059669" stroke="#fff" stroke-width="1.5"/>`;
+    html += `<text x="${xOf(18.5)}" y="${yOf(-28)+4}" font-size="10" fill="#047857" font-weight="700">绿线干净冒出尖峰 ✓</text>`;
+    html += `<text x="${xOf(11.5)}" y="${yOf(-15)}" font-size="9.5" fill="#1d4ed8" text-anchor="middle" font-weight="600">蓝线假波包 (−13~−21 dB) 盖死弱目标!</text>`;
 
     svg.innerHTML = html;
-    document.getElementById('m-single').classList.toggle('active', mode === 'single');
-    document.getElementById('m-weak').classList.toggle('active', mode === 'weak');
-  }
+  })();
 
-  document.getElementById('m-single').addEventListener('click', () => { mode = 'single'; render(); });
-  document.getElementById('m-weak').addEventListener('click', () => { mode = 'weak'; render(); });
-  render();
+  document.querySelectorAll('.tabs button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const s = btn.dataset.step;
+      document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b === btn));
+      ['1', '2', '3'].forEach(k => document.getElementById('step-' + k).classList.toggle('hidden', k !== s));
+    });
+  });
 })();
 </script>
 </body>
