@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>固定带宽 B 只拖动 Tc：频率动了，距离谱一动不动</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; background: transparent;
+    color: var(--foreground, #171717);
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
+    font-size: 13px; line-height: 1.45;
+  }
+  .panel {
+    background: var(--card, #fff); color: var(--card-foreground, #171717);
+    border: 1px solid var(--border, #e5e7eb); border-radius: var(--radius, 10px);
+    padding: 15px 16px;
+  }
+  .ctrl {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 10px 12px; border-radius: 8px;
+    background: var(--muted, #f4f4f5); margin-bottom: 10px;
+  }
+  .sl { flex: 1 1 220px; display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+  .sl input { flex: 1; accent-color: var(--primary, #2563eb); cursor: pointer; }
+  .sl b { font-family: var(--font-mono, ui-monospace, monospace); min-width: 72px; }
+  .b-toggle { display: inline-flex; gap: 4px; }
+  .b-toggle button {
+    border: 1px solid var(--border, #d4d4d8); background: var(--background, #fff);
+    color: var(--foreground, #171717); border-radius: 6px; padding: 4px 9px;
+    font-size: 11.5px; cursor: pointer; font-family: inherit;
+  }
+  .b-toggle button.active {
+    background: var(--primary, #2563eb); color: var(--primary-foreground, #fff);
+    border-color: var(--primary, #2563eb); font-weight: 600;
+  }
+  .kpis {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+    margin-bottom: 10px;
+  }
+  @media (max-width: 580px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kpi {
+    border: 1px solid var(--border, #e5e7eb); border-radius: 7px;
+    padding: 7px 9px; background: var(--background, #fff);
+  }
+  .kpi-l { font-size: 10.5px; color: var(--muted-foreground, #71717a); }
+  .kpi-v { font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; font-weight: 700; }
+  .box {
+    border: 1px solid var(--border, #e5e7eb); border-radius: 8px;
+    padding: 10px 12px; background: var(--background, #fff); margin-bottom: 9px;
+  }
+  .box:last-of-type { margin-bottom: 0; }
+  .lbl {
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+    font-size: 11.5px; font-weight: 600; margin-bottom: 4px;
+  }
+  .lbl small { font-weight: 400; color: var(--muted-foreground, #71717a); }
+  svg { width: 100%; height: auto; display: block; }
+</style>
+<style data-standalone=1>body{max-width:760px;margin:20px auto;padding:0 16px;background:var(--background,#f8fafc);}</style>
+</head>
+<body>
+<div class="panel">
+  <div class="ctrl">
+    <div class="sl">
+      <span>拖动 T<sub>c</sub>：</span>
+      <input id="sl-tc" type="range" min="100" max="1000" step="20" value="500">
+      <b id="val-tc">500 μs</b>
+    </div>
+    <div class="b-toggle">
+      <button id="b3" class="active" type="button">B = 3 GHz</button>
+      <button id="b6" type="button">对照：B = 6 GHz</button>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-l">爬坡斜率 S = B/Tc</div><div class="kpi-v" id="k-s">6.0 MHz/μs</div></div>
+    <div class="kpi"><div class="kpi-l">山峰宽度 (1/Tc)</div><div class="kpi-v" id="k-w">2.00 kHz</div></div>
+    <div class="kpi"><div class="kpi-l">两堵 5 cm 墙频差 Δf</div><div class="kpi-v" id="k-df">2.00 kHz</div></div>
+    <div class="kpi"><div class="kpi-l">Δf ÷ 山宽（分开度）</div><div class="kpi-v" id="k-rat">1.00×</div></div>
+  </div>
+
+  <div class="box">
+    <div class="lbl">
+      <span>① 频谱图（横轴：相对频率 kHz，刻度锁死不动）</span>
+      <small>拖 T<sub>c</sub> 时，山宽和间距会<b>按同比例一起缩放</b></small>
+    </div>
+    <svg id="svg-f" viewBox="0 0 640 132"></svg>
+  </div>
+
+  <div class="box">
+    <div class="lbl">
+      <span>② 距离谱（横轴：相对距离 cm，墙 1 = 0 cm，墙 2 = +5 cm）</span>
+      <small id="r-note">固定 B = 3 GHz 时，拖 T<sub>c</sub> 这张图<b>纹丝不动</b>！</small>
+    </div>
+    <svg id="svg-r" viewBox="0 0 640 132"></svg>
+  </div>
+</div>
+
+<script>
+(function() {
+  const C = 3e8, DR = 0.05; // 5 cm
+  let B = 3e9, tcUs = 500;
+  const cssVar = (n, fb) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || fb;
+
+  function sinc(x) {
+    if (Math.abs(x) < 1e-8) return 1;
+    return Math.sin(Math.PI * x) / (Math.PI * x);
+  }
+
+  function render() {
+    const tc = tcUs * 1e-6;
+    const S = B / tc;
+    const wK = (1 / tc) / 1e3; // kHz
+    const dfK = ((2 * DR / C) * S) / 1e3; // kHz
+    const ratio = dfK / wK;
+    const resCm = (C / (2 * B)) * 100; // cm per 1/Tc
+
+    document.getElementById('val-tc').textContent = tcUs + ' μs';
+    document.getElementById('k-s').textContent = (S / 1e12).toFixed(1) + ' MHz/μs';
+    document.getElementById('k-w').textContent = wK.toFixed(2) + ' kHz';
+    document.getElementById('k-df').textContent = dfK.toFixed(2) + ' kHz';
+    const kr = document.getElementById('k-rat');
+    kr.textContent = ratio.toFixed(2) + '×';
+    kr.style.color = ratio > 1.2 ? '#059669' : '#d97706';
+    document.getElementById('r-note').innerHTML =
+      B > 4e9
+        ? '换成 <b>B = 6 GHz</b> 后，两座山立刻变瘦并分开（分开度 <b>2.00×</b>）— 但拖 T<sub>c</sub> 还是纹丝不动！'
+        : '固定 <b>B = 3 GHz</b> 时，拖 T<sub>c</sub> 这张图<b>一个像素都不动</b>！';
+
+    const c1 = cssVar('--chart-1', '#2563eb');
+    const c2 = cssVar('--chart-2', '#ea580c');
+    const fg = cssVar('--foreground', '#171717');
+    const muted = cssVar('--muted-foreground', '#71717a');
+    const border = cssVar('--border', '#e5e7eb');
+
+    // --- Chart 1: Frequency domain (fixed 0..45 kHz, Wall 1 anchored at 10 kHz) ---
+    const W = 640, H = 132, L = 36, R = 18, T = 18, Bt = 26;
+    const pw = W - L - R, ph = H - T - Bt;
+    const fMin = 0, fMax = 45, f1 = 12, f2 = f1 + dfK;
+    const xF = f => L + ((f - fMin) / (fMax - fMin)) * pw;
+    const yV = v => T + (1 - Math.min(1.5, v) / 1.35) * ph;
+    const y0 = yV(0);
+
+    let pF1 = '', pF2 = '', pFS = '';
+    const M = 280;
+    for (let i = 0; i <= M; i++) {
+      const f = fMin + (i / M) * (fMax - fMin);
+      const v1 = sinc((f - f1) / wK);
+      const v2 = sinc((f - f2) / wK);
+      const x = xF(f).toFixed(1);
+      pF1 += (i === 0 ? 'M' : 'L') + `${x},${yV(Math.abs(v1)).toFixed(1)}`;
+      pF2 += (i === 0 ? 'M' : 'L') + `${x},${yV(Math.abs(v2)).toFixed(1)}`;
+      pFS += (i === 0 ? 'M' : 'L') + `${x},${yV(Math.abs(v1 + v2)).toFixed(1)}`;
+    }
+    let hF = `<line x1="${L}" y1="${y0.toFixed(1)}" x2="${L+pw}" y2="${y0.toFixed(1)}" stroke="${border}" stroke-width="1.3"/>`;
+    for (let f = 0; f <= 45; f += 5) {
+      const x = xF(f);
+      hF += `<text x="${x}" y="${(y0+15).toFixed(1)}" font-size="9.5" fill="${muted}" text-anchor="middle" font-family="ui-monospace,monospace">${f}</text>`;
+    }
+    hF += `<path d="${pF1}" fill="none" stroke="${c1}" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+    hF += `<path d="${pF2}" fill="none" stroke="${c2}" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+    hF += `<path d="${pFS}" fill="none" stroke="${fg}" stroke-width="2" stroke-opacity="0.85"/>`;
+    hF += `<line x1="${xF(f1)}" y1="12" x2="${xF(f2)}" y2="12" stroke="#dc2626" stroke-width="2.2"/>`;
+    hF += `<text x="${Math.min(L+pw-40, (xF(f1)+xF(f2))/2)}" y="9" font-size="9.5" fill="#dc2626" text-anchor="middle" font-weight="700">Δf=${dfK.toFixed(1)} kHz</text>`;
+    hF += `<text x="${L+pw}" y="${(y0+15).toFixed(1)}" font-size="9.5" fill="${muted}" text-anchor="end">kHz</text>`;
+    document.getElementById('svg-f').innerHTML = hF;
+
+    // --- Chart 2: Range domain (fixed -10..+15 cm, Wall 1 at 0 cm, Wall 2 at +5 cm) ---
+    const rMin = -10, rMax = 15, r1 = 0, r2 = 5;
+    const xR = r => L + ((r - rMin) / (rMax - rMin)) * pw;
+    let pR1 = '', pR2 = '', pRS = '';
+    for (let i = 0; i <= M; i++) {
+      const r = rMin + (i / M) * (rMax - rMin);
+      const v1 = sinc((r - r1) / resCm);
+      const v2 = sinc((r - r2) / resCm);
+      const x = xR(r).toFixed(1);
+      pR1 += (i === 0 ? 'M' : 'L') + `${x},${yV(Math.abs(v1)).toFixed(1)}`;
+      pR2 += (i === 0 ? 'M' : 'L') + `${x},${yV(Math.abs(v2)).toFixed(1)}`;
+      pRS += (i === 0 ? 'M' : 'L') + `${x},${yV(Math.abs(v1 + v2)).toFixed(1)}`;
+    }
+    let hR = `<line x1="${L}" y1="${y0.toFixed(1)}" x2="${L+pw}" y2="${y0.toFixed(1)}" stroke="${border}" stroke-width="1.3"/>`;
+    for (let r = -10; r <= 15; r += 5) {
+      const x = xR(r);
+      hR += `<line x1="${x}" y1="${T}" x2="${x}" y2="${y0.toFixed(1)}" stroke="${border}" stroke-opacity="0.5"/>`;
+      hR += `<text x="${x}" y="${(y0+15).toFixed(1)}" font-size="9.5" fill="${muted}" text-anchor="middle" font-family="ui-monospace,monospace">${r>0?'+'+r:r}</text>`;
+    }
+    hR += `<path d="${pR1}" fill="none" stroke="${c1}" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+    hR += `<path d="${pR2}" fill="none" stroke="${c2}" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+    hR += `<path d="${pRS}" fill="none" stroke="${fg}" stroke-width="2" stroke-opacity="0.85"/>`;
+    hR += `<text x="${xR(0)}" y="11" font-size="9.5" fill="${c1}" text-anchor="middle" font-weight="600">墙1 (0 cm)</text>`;
+    hR += `<text x="${xR(5)}" y="11" font-size="9.5" fill="${c2}" text-anchor="middle" font-weight="600">墙2 (+5 cm)</text>`;
+    hR += `<text x="${L+pw}" y="${(y0+15).toFixed(1)}" font-size="9.5" fill="${muted}" text-anchor="end">cm</text>`;
+    document.getElementById('svg-r').innerHTML = hR;
+
+    document.getElementById('b3').classList.toggle('active', B < 4e9);
+    document.getElementById('b6').classList.toggle('active', B > 4e9);
+  }
+
+  document.getElementById('sl-tc').addEventListener('input', e => { tcUs = Number(e.target.value); render(); });
+  document.getElementById('b3').addEventListener('click', () => { B = 3e9; render(); });
+  document.getElementById('b6').addEventListener('click', () => { B = 6e9; render(); });
+  render();
+})();
+</script>
+</body>
+</html>
